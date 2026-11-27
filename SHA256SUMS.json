@@ -22,7 +22,7 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "27bf57ed8e25f1b14819ae011e2ddcad8a681e101994086a5f7963daa12e3bfb"
+      "sha256": "5de14961e3cc1817cc781329593556c3eab11eb6c7415ef9ac0f0836d698af40"
     },
     "Dockerfile": {
       "mode": "0644",
@@ -34,7 +34,7 @@
     },
     "PUBLIC_FILES.txt": {
       "mode": "0644",
-      "sha256": "57cde9654a414b999e0f1bfbbe4eef1e416683a5bb623c6c75704c5046c7bf4d"
+      "sha256": "b316f62ff8326cef7199db572ff3c8fcdbe5ba9ba444d1d007174da17520f702"
     },
     "README.de.md": {
       "mode": "0644",
@@ -46,7 +46,7 @@
     },
     "VERSION.txt": {
       "mode": "0644",
-      "sha256": "1f930dd1f133c1f97a94fe3acb8db34372cf4c01ffdb2b3ff4ca72f9494121e9"
+      "sha256": "71015c979ccb0fc8a0be7ca0ae83046ab045cdc2c8faa09fb2f0f7e440f9b4a6"
     },
     "ansible/clients.yml": {
       "mode": "0644",
@@ -200,6 +200,10 @@
       "mode": "0644",
       "sha256": "586009c8f37e912619bf2f65c85c098f80e4602f2c7eabbc1b807870fc580d31"
     },
+    "docker/keepalived.Dockerfile.dockerignore": {
+      "mode": "0644",
+      "sha256": "9e90bd813378d2d7a69635b45ccc3aa482c4a09815d957ecdebb537f752c5d56"
+    },
     "docker/main.cf": {
       "mode": "0644",
       "sha256": "9b09c979e525d35cf1b3779cbb5679b8ba897a9429a9c2b43d3569243f944e67"
@@ -290,7 +294,7 @@
     },
     "tests/test_packaging.py": {
       "mode": "0644",
-      "sha256": "3e44ad05cc3a48adee811f38c6dfd89e80eacdcc49b1101a9669585a5f99cce8"
+      "sha256": "f543bad761e21476a748e693d8c6b6c6891249272460cae0a737805d22bbdb55"
     },
     "tests/test_smtp.py": {
       "mode": "0644",

@@ -1,5 +1,13 @@
 # Changelog / Änderungsverlauf
 
+## s0.2.1 — 2026-11-27 — Work in Progress
+
+English: Exclude secrets and runtime data from the Keepalived build context too.
+Existing container images remain at their current application versions. No migration needed.
+
+Deutsch: Auch der Keepalived-Build schließt Secrets und Laufzeitdaten aus dem Build-Kontext aus.
+Die Anwendungsimages behalten ihre bisherigen Versionsnummern. Keine Migration nötig.
+
 ## 0.2.0 — 2026-11-27 — Work in Progress
 
 English: Initial public development preview. Docker relay with separated UI,

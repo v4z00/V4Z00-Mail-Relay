@@ -17,3 +17,9 @@ def test_web_is_optional_and_no_docker_socket_or_user_management_is_packaged():
     assert "docker.sock" not in text
     assert not Path("app/accounts.py").exists()
     assert "login-form" not in Path("app/static/index.html").read_text()
+
+
+def test_both_dockerfile_contexts_exclude_private_runtime_files():
+    main = Path("Dockerfile.dockerignore").read_text()
+    assert Path("docker/keepalived.Dockerfile.dockerignore").read_text() == main
+    assert {"secrets", "data", "runtime", "policy", ".env", "ARBEITSSTAND.md"} <= set(main.splitlines())
