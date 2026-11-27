@@ -22,11 +22,11 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "7c40939db868f2cae57486d3ed09ca16558940ea423e65f02ea70a7f7fb6167e"
+      "sha256": "5802843c3d81e5087befe2ed64ba93c7ec77585858745883101b7f8f8b9e5c7a"
     },
     "Dockerfile": {
       "mode": "0644",
-      "sha256": "f00f9e1e1dd39697b1dfecb541c1e3e6cc343f63bbd9e0889dfbf0dfb47ed03d"
+      "sha256": "1da18b548fe164e3d835225099fc07dc4e0e004e07dfc4db8d7aedf55609929d"
     },
     "Dockerfile.dockerignore": {
       "mode": "0644",
