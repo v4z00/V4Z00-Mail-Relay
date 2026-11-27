@@ -1,6 +1,6 @@
 # Changelog / Änderungsverlauf
 
-## s0.2.0 — 2026-11-27 — Work in Progress
+## 0.2.0 — 2026-11-27 — Work in Progress
 
 English: Initial public development preview. Docker relay with separated UI,
 activation broker, mandatory STARTTLS ingress, persistent Postfix queue and
