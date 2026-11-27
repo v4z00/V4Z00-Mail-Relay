@@ -1,6 +1,6 @@
 # Changelog / Änderungsverlauf
 
-## s0.2.1 — 2026-11-27 — Work in Progress
+## 0.2.1 — 2026-11-27 — Work in Progress
 
 English: Exclude secrets and runtime data from the Keepalived build context too.
 Existing container images remain at their current application versions. No migration needed.
