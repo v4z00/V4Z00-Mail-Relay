@@ -2,6 +2,10 @@
 
 ## 0.2.2 — 2026-11-27 — Work in Progress
 
+Pilot / Pilotbetrieb: Keepalived VIP moved to the standby after ingress pause.
+The first STARTTLS probe gap was 5.8 seconds. / Die VIP wechselte nach einer
+Ingress-Pause. Die erste gemessene STARTTLS-Lücke lag bei 5,8 Sekunden.
+
 English: The optional standalone provisioner accepts a new credential once.
 Saved values stay in native files, with no API readback. Activate the draft to
 switch credentials. Existing standalone stacks need the updated directory

@@ -8,7 +8,9 @@ Betreiber bereitgestellte Kontorichtlinie. Die UI hat keine Secret-Mounts und
 kann die aktive Laufzeitdatei nicht schreiben. SMTP-TLS und Anmeldung wurden mit
 vorhandenen Ansible-Zugangsdaten geprüft; eine einzelne Testmail hat einen
 Queue-Neustart überstanden und wurde vom Empfänger bestätigt. Offene Punkte:
-Live-OAuth einschließlich positiver/negativer Postfachrechte und VIP-/Partitionstest.
+Live-OAuth einschließlich positiver und negativer Postfachtests sowie
+Verhalten bei einer Netztrennung. Der Pilot hat VIP-Übernahme und STARTTLS
+nach einer Pause des aktiven Eingangs nachgewiesen.
 Historische Prototypberichte gelten nicht als aktueller Betriebsnachweis.
 
 Die Web-Bridge ist vom SMTP-Loopback getrennt, sperrt aber ausgehenden Internet-
@@ -207,17 +209,11 @@ erzeugen. Es gibt keine Zusage für genau-einmal-Zustellung oder 0,5 Sekunden Fa
 | Netztrennung/Knotenausfall | Lokale dauerhafte Queues, Healthchecks, konservativer Rückwechsel | VRRP-Split-Brain und nicht replizierte Queue bleiben ohne zusätzliche Maßnahmen offen |
 | Fehler/Crash/Debug | Feste Fehlermeldungen, keine Dumps, `no_log`, Canary-Tests | Transitive Bibliotheken, Proxylogs und Betriebsverfahren müssen in die Prüfung einbezogen werden |
 
-## Umsetzungsschätzung und Reihenfolge
+## Prüfstand
 
-Die belastbare Freigabe umfasst vier eigene Arbeitspakete: Prozess-/Mount-Trennung
-mit IPC und Policy-Broker; native Secret-Provisionierung und Zertifikats-OAuth;
-Negativtests einschließlich einer übernommenen UI; anschließend Migration,
-isolierter Docker-Pilot und Queue-/Failover-Abnahme. Die vorhandenen Formulare und
-Parser sind wiederverwendbar. Ein grüner Komponenten-Testlauf ersetzt keines
-dieser Arbeitspakete. Eine zuverlässige Zeit- oder Verfügbarkeitszusage lässt sich
-aus dem bisherigen Prototyp noch nicht ableiten.
-
-Erst nach der Abnahme werden der blockierte Runner-/SMTP-Einstieg und das
-Deployment durch die tatsächliche getrennte Implementierung ersetzt. Keine
-Freigabe durch einen ENV-Bypass. Bestehende Clients und deren Zugangsdaten werden
-erst nach erfolgreichem neuem Versandweg in einer eigenen Migration umgestellt.
+Docker-Piloten haben die Prozess- und Mount-Trennung, die Standalone-Rotation
+mit Testwerten, die Ansible-Schreibsperre, Queue-Wiederherstellung und die
+VIP-Übernahme nach einer Ingress-Pause bestätigt. Die Messung vom Client ergab
+im ersten Durchlauf 5,8 Sekunden zwischen erfolgreichen STARTTLS-Prüfungen.
+Die Mailqueues bleiben lokal. Live-OAuth, ein Netzpartitionstest und die
+Umstellung bestehender Clients sind getrennte Schritte.

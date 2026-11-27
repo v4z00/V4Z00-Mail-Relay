@@ -8,7 +8,8 @@ Systemmeldungen über TLS annehmen, Quellhosts ausgehenden Mailkonten zuordnen
 und die Konfiguration ohne Secrets über eine Weboberfläche oder Ansible pflegen.
 
 Ein erster Docker-Pilot auf zwei Hosts hat am 27.11.2026 SMTP-Zustellung
-und Queue-Wiederherstellung bestätigt. Live-OAuth und VIP-Failover sind offen.
+und Queue-Wiederherstellung bestätigt. Ein weiterer Test hat STARTTLS über die
+Keepalived-VIP nach Ausfall des aktiven Eingangs geprüft. Live-OAuth ist offen.
 
 Die Konfiguration gehört entweder Standalone oder Ansible. Standalone lassen
 sich YAML und mit dem optionalen Provisionierungsdienst auch Mail-Zugangsdaten
@@ -138,10 +139,11 @@ stellt keine bestehenden Clients um. Der Client-Rollout bleibt bis zur Abnahme g
 Das [Macvlan-/Keepalived-Overlay](compose.macvlan.yml) benötigt ein vorhandenes Netz,
 freie Knotenadressen, VIP und eine betreibereigene VRRP-Konfiguration. Automatisiertes
 HA-Deployment setzt Ansible-Hoheit für eine gemeinsame Konfigurationsquelle voraus.
-Eigenständige Webänderungen werden nicht repliziert. VRRP hat weder Quorum noch
-Fencing und verhindert bei Netztrennung keinen Split Brain. Die Queues bleiben
-knotenlokal. Es gibt keine Zusage für Subsekunden-Umschaltung, Verlustfreiheit oder
-Deduplizierung. Der VIP-Betrieb wurde im Ziel-LAN noch nicht geprüft.
+Eigenständige Webänderungen und Queues bleiben knotenlokal. Im Pilot hat der
+Standby übernommen, als der aktive Eingang pausiert wurde. Im ersten Durchlauf
+lagen 5,8 Sekunden zwischen erfolgreichen STARTTLS-Prüfungen am alten und neuen
+Knoten. Netztrennungen wurden bisher nicht getestet. VRRP hat kein Quorum und
+kein Fencing.
 
 ## OAuth
 

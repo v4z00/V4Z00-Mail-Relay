@@ -18,11 +18,11 @@
     },
     "ARCHITECTURE.de.md": {
       "mode": "0644",
-      "sha256": "58f9cea138653a99cd7711400f2c261a626d30c773ebb13b536678e634c82541"
+      "sha256": "dc22704d42f3421d058a7d327f0adc0955aee95098497e48e6e1d9fa477f9004"
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "c90b953e7207598f5a14823c39a8bb1e69c5acd3e21de72e0a34e6669a7fa4ed"
+      "sha256": "d7f225eec613d9baf369a693859b0ba5e5b4522ea4cffab36f418bfd773f4ce2"
     },
     "Dockerfile": {
       "mode": "0644",
@@ -38,11 +38,11 @@
     },
     "README.de.md": {
       "mode": "0644",
-      "sha256": "40dc41faea5920c60e6b6a3e4d2ab8b43ea53f036fb5f92a18d8f758cb2cb854"
+      "sha256": "fcef1c11ff9b203e88a49a75d74862fdbf94ea2e8fd281d981062655d719d0d5"
     },
     "README.md": {
       "mode": "0644",
-      "sha256": "6009108015d9954f6052286a7cef40d1fb6e7a813f652932982be504053429b8"
+      "sha256": "452ee668de42031657a49c86d5589d5e412e1a95c5186bbef186c900bda6e594"
     },
     "VERSION.txt": {
       "mode": "0644",

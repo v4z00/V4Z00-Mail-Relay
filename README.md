@@ -8,7 +8,8 @@ Receive system notifications over TLS, map source hosts to outgoing mail account
 and manage non-secret configuration through a web UI or Ansible.
 
 A first Docker pilot on two hosts verified SMTP delivery and queue recovery on
-2026-11-27. Live OAuth and VIP failover are still open.
+2026-11-27. A later pilot verified STARTTLS through a Keepalived VIP after an
+ingress failure. Live OAuth testing is still open.
 
 Choose one configuration owner. In standalone mode, the web UI edits YAML and
 can set or replace mail credentials when the optional provisioner is running.
@@ -131,10 +132,10 @@ not switch existing client systems. Client rollout remains guarded until accepte
 The [Macvlan/Keepalived overlay](compose.macvlan.yml) requires an existing network,
 free node addresses, VIP and operator VRRP configuration. Automated HA deployment
 requires Ansible ownership so both nodes have one configuration source. Standalone
-web edits are not replicated. VRRP has no quorum/fencing; it cannot prevent split
-brain during a network partition. Queues are local to each node. No subsecond
-failover or zero-loss/deduplication guarantee is claimed. VIP behavior has not yet
-been tested in the target LAN.
+web edits and queues stay on their own node. In the pilot, the standby took over
+when the active ingress was paused. The first run measured 5.8 seconds between
+successful STARTTLS probes at the old and new nodes. Network partitions remain
+untested. VRRP has no quorum or fencing.
 
 ## OAuth
 
