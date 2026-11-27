@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+python3 .githooks/staging_manifest.py write
+exec python3 .githooks/staging_manifest.py verify :index

@@ -1,0 +1,120 @@
+name: v4z00-mailrelay
+x-worker: &worker
+  image: v4z00-mailrelay-worker:0.2.0
+  build: {context: ., target: worker}
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  ulimits: {core: 0}
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
+services:
+  broker:
+    <<: *worker
+    user: "11002:11010"
+    group_add: ["11011"]
+    network_mode: none
+    command: [python, -m, app.broker]
+    environment:
+      MANAGEMENT_MODE: ${MANAGEMENT_MODE:-standalone}
+      DATA_FILE_MODE: "640"
+    volumes:
+      - ./data:/drafts:ro
+      - ./runtime:/runtime
+      - ./ipc:/ipc
+      - ./managed:/managed:ro
+      - ./policy/accounts.yml:/policy/accounts.yml:ro
+    healthcheck:
+      test: [CMD, python, -c, "from pathlib import Path; assert Path('/ipc/activate.sock').is_socket() and Path('/runtime/active.yml').is_file()"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+  relay:
+    <<: *worker
+    user: "11003:11010"
+    group_add: ["11011"]
+    sysctls: {net.ipv4.ip_unprivileged_port_start: "0"}
+    depends_on: {broker: {condition: service_healthy}}
+    stop_grace_period: 200s
+    environment:
+      MAILRELAY_ROLE: ingress
+      DATA_FILE_MODE: "640"
+      NODE_ID: ${NODE_ID:-relay-a}
+    volumes:
+      - ./runtime:/runtime:ro
+      - ./status:/status
+      - ./secrets/smtp.crt:/run/secrets/smtp.crt:ro
+      - ./secrets/smtp.key:/run/secrets/smtp.key:ro
+    ports: ["${SMTP_BIND:-127.0.0.1}:${SMTP_PORT_PUBLISH:-1587}:587"]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 3
+      start_period: 30s
+  queue:
+    image: v4z00-mailrelay-queue:0.2.0
+    build: {context: ., target: queue}
+    restart: unless-stopped
+    network_mode: service:relay
+    depends_on: [relay]
+    security_opt: [no-new-privileges:true]
+    volumes: [queue:/var/spool/postfix]
+    ulimits: {core: 0}
+    healthcheck:
+      test: [CMD, postfix, status]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+  egress:
+    <<: *worker
+    user: "11004:11010"
+    network_mode: service:relay
+    depends_on: [relay]
+    stop_grace_period: 200s
+    environment: {MAILRELAY_ROLE: egress}
+    healthcheck:
+      test: [CMD, python, -c, "import smtplib; s=smtplib.SMTP('127.0.0.1',2526,timeout=2); assert s.noop()[0]==250; s.quit()"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    volumes:
+      - ./runtime:/runtime:ro
+      - ./policy/accounts.yml:/policy/accounts.yml:ro
+      # Operator-owned credential directory: never mounted in web, broker or ingress.
+      - ./secrets/egress:/run/secrets:ro
+  web:
+    <<: *worker
+    image: v4z00-mailrelay-web:0.2.0
+    build: {context: ., target: web}
+    user: "11001:11011"
+    group_add: ["11010"]
+    profiles: [web]
+    networks: [management]
+    environment:
+      MANAGEMENT_MODE: ${MANAGEMENT_MODE:-standalone}
+      DATA_FILE_MODE: "640"
+      WEB_READ_ONLY: ${WEB_READ_ONLY:-false}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:8080}
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
+    volumes:
+      - ./data:/data
+      - ./runtime:/runtime:ro
+      - ./ipc:/ipc:ro
+      - ./status:/status:ro
+      - ./managed:/managed:ro
+    ports: ["${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 3
+      start_period: 15s
+volumes:
+  queue:
+networks:
+  management:
+    internal: false

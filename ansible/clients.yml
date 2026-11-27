@@ -1,0 +1,16 @@
+---
+- name: Configure credential-free local Postfix clients
+  hosts: "{{ mailrelay_client_group | default('mailrelay_clients') }}"
+  become: true
+  gather_facts: true
+  serial: 1
+  pre_tasks:
+    - name: Block client migration until the new relay has passed acceptance
+      ansible.builtin.fail:
+        msg: Client migration is disabled until the isolated relay runtime and real delivery have been verified.
+    - name: Require an explicit target limit
+      ansible.builtin.assert:
+        that: ansible_limit | default('') | length > 0
+        fail_msg: Use --limit HOST or GROUP.
+  roles:
+    - mailrelay_client

@@ -1,0 +1,2 @@
+# All configuration/status volumes are already operator-owned bind mounts.
+services: {}

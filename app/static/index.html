@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>V4Z00 Mail Relay</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/i18n.js" defer></script>
+  <script src="/static/setup.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<div id="shell">
+  <aside>
+    <a class="brand" href="/" aria-label="V4Z00 Mail Relay"><span class="logo small">M<span>R</span></span><span>V4Z00<small>MAIL RELAY</small></span></a>
+    <p class="nav-label" data-i18n="app.management">MANAGEMENT</p>
+    <nav id="nav">
+      <button data-page="overview" class="selected"><span aria-hidden="true">◫</span> <span data-i18n="ui.overview">Overview</span></button>
+      <button data-page="hosts"><span aria-hidden="true">▤</span> <span data-i18n="ui.hosts">Hosts</span></button>
+      <button data-page="profiles"><span aria-hidden="true">✉</span> <span data-i18n="ui.delivery_profiles">Delivery profiles</span></button>
+      <button data-page="yaml"><span aria-hidden="true">⌘</span> <span data-i18n="ui.yaml_configuration">YAML configuration</span></button>
+      <button data-page="history"><span aria-hidden="true">◷</span> <span data-i18n="ui.change_log">Change log</span></button>
+      <button data-page="setup"><span aria-hidden="true">⚙</span> <span data-i18n="ui.setup">Setup</span></button>
+    </nav>
+    <div class="sidebar-bottom"><span class="tag" data-i18n="app.ansible_support">Ansible support</span><p data-i18n="app.single_source">One service. One configuration source.</p></div>
+  </aside>
+  <div class="workspace">
+    <header>
+      <div class="breadcrumb">Mail Relay <span>/</span> <b id="breadcrumb" data-i18n="ui.overview">Overview</b></div>
+      <div class="header-tools">
+        <label class="language-switch"><span data-i18n="common.language">Language</span><select id="language" data-i18n-aria="common.language" aria-label="Language"><option value="en">English</option><option value="de">Deutsch</option></select></label>
+        <div class="identity"><span class="avatar" id="avatar"></span><span id="identity"></span></div>
+      </div>
+    </header>
+    <main>
+      <div id="ownership" class="ownership"></div>
+      <div class="page-heading">
+        <div><p class="eyebrow">V4Z00 MAIL RELAY</p><h1 id="page-title" data-i18n="ui.overview">Overview</h1><p id="page-description" class="muted"></p></div>
+        <div class="actions"><button id="save" class="secondary" data-i18n="app.save">Save draft</button><button id="activate" class="primary" data-i18n="app.activate">Activate configuration</button></div>
+      </div>
+      <div id="notice" role="status" hidden></div><div id="content"></div>
+    </main>
+    <footer><span data-i18n="app.development">V4Z00 Mail Relay · Development version 0.1.0</span><span id="revision"></span></footer>
+  </div>
+</div>
+<dialog id="dialog">
+  <form id="edit-form">
+    <div class="dialog-head"><h2 id="dialog-title"></h2><button type="button" id="close-dialog" class="icon" data-i18n-aria="common.close" aria-label="Close">×</button></div>
+    <div id="fields"></div><p id="dialog-error" class="error" role="alert"></p>
+    <div class="dialog-actions"><button type="button" id="cancel-dialog" data-i18n="common.cancel">Cancel</button><button class="primary" id="dialog-submit" data-i18n="common.apply">Apply</button></div>
+  </form>
+</dialog>
+</body>
+</html>

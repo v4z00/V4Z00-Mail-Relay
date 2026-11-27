@@ -1,0 +1,19 @@
+MANAGEMENT_MODE=standalone
+WEB_READ_ONLY=false
+PUBLIC_ORIGIN=http://127.0.0.1:8080
+WEB_BIND=127.0.0.1
+WEB_PORT=8080
+TRUSTED_PROXY_CIDRS=
+SMTP_BIND=127.0.0.1
+SMTP_PORT_PUBLISH=1587
+NODE_ID=relay-a
+# Non-secret operator bootstrap inputs (tools/bootstrap.py):
+RELAY_HOSTNAME=relay.example.org
+SMTP_HOST=smtp.example.org
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USERNAME=relay@example.org
+SMTP_PASSWORD_FILE=/run/secrets/smtp_password
+MAIL_FROM=relay@example.org
+ALLOWED_NETWORKS=192.0.2.10/32
+# NEVER put secret values in this file. Native credential files are mode 0600.

@@ -1,0 +1,26 @@
+---
+mailrelay_root: /opt/v4z00-mailrelay
+mailrelay_source_dir: "{{ role_path }}/../../.."
+mailrelay_management_mode: standalone
+mailrelay_web_enabled: true
+mailrelay_web_read_only: false
+mailrelay_public_origin: http://127.0.0.1:18080
+mailrelay_web_bind: 127.0.0.1
+mailrelay_web_port: 18080
+mailrelay_smtp_bind: 127.0.0.1
+mailrelay_smtp_port: 1587
+mailrelay_trusted_proxies: ""
+mailrelay_node_id: "{{ inventory_hostname }}"
+mailrelay_ha_enabled: false
+mailrelay_macvlan_network: ""
+mailrelay_node_ip: ""
+mailrelay_peer_ip: ""
+mailrelay_vip: ""
+mailrelay_vrrp_id: 87
+mailrelay_vrrp_priority: 100
+# Set only for Ansible ownership or initial standalone seeding. Never put secrets here.
+mailrelay_configuration: {}
+mailrelay_apply: false
+
+# Operator-owned profile/network/sender/optional recipient allowlists, no credential values.
+mailrelay_accounts: []

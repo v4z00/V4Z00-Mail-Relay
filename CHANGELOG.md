@@ -1,0 +1,17 @@
+# Changelog / Änderungsverlauf
+
+## s0.2.0 — 2026-11-27 — Work in Progress
+
+English: Initial public development preview. Docker relay with separated UI,
+activation broker, mandatory STARTTLS ingress, persistent Postfix queue and
+SMTP/OAuth egress. English/German UI and documentation. Optional SHA-verified
+Ansible controller add-on; installation only installs source and help, not containers.
+One real SMTP delivery and queue restart were verified. Live OAuth authorization
+and VIP/failover acceptance remain open. No production release or public image.
+
+Deutsch: Erste öffentliche Entwicklungsvorschau. Docker-Relay mit getrennter UI,
+Aktivierungsbroker, verpflichtendem STARTTLS-Eingang, dauerhafter Postfix-Queue und
+SMTP-/OAuth-Versand. UI und Dokumentation Englisch/Deutsch. Optionales SHA-geprüftes
+Controller-Add-on; der Bezug installiert nur Quellen und Hilfe, keine Container.
+Echte SMTP-Zustellung und Queue-Neustart geprüft. OAuth-Rechte und VIP/Failover
+noch nicht abgenommen. Keine Produktivfreigabe und kein öffentliches Image.

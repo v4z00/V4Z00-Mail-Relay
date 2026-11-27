@@ -1,0 +1,87 @@
+---
+# Explicitly scoped, isolated loopback pilot using existing resolved Ansible credentials.
+# Never invoke from the UI; recipient is operator-provided outside the repository.
+- name: Isolated relay pilot
+  hosts: "{{ mailrelay_pilot_targets | default('mailrelay_servers') }}"
+  serial: 1
+  environment:
+    COMPOSE_PROJECT_NAME: v4z00-mailrelay-pilot-isolated
+  become: true
+  gather_facts: true
+  pre_tasks:
+    - name: Require explicit pilot scope and recipient
+      ansible.builtin.assert:
+        that:
+          - ansible_limit is defined and ansible_limit | length > 0
+          - mailrelay_pilot_recipient is defined
+          - mailrelay_pilot_recipient is match('^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$')
+          - postfix_relay_host is defined
+          - postfix_relay_user is defined
+          - postfix_relay_password is defined
+        quiet: true
+      no_log: true
+    - name: Build fixed operator policy from existing mail settings
+      ansible.builtin.set_fact:
+        pilot_profile:
+          id: legacy
+          name: Existing Ansible SMTP
+          kind: smtp
+          server: "{{ postfix_relay_host | regex_replace('^\\[|\\]$', '') }}"
+          port: "{{ postfix_relay_port | default(587) | int }}"
+          security: starttls
+          username: "{{ postfix_relay_user }}"
+          secret_file: /run/secrets/legacy_password
+        pilot_sender: "{{ postfix_sender_aliases.get(inventory_hostname, 'lxc') if postfix_sender_aliases is defined else 'lxc' }}@{{ postfix_mail_domain }}"
+      no_log: true
+    - name: Prepare protected native credential files
+      ansible.builtin.file:
+        path: "{{ mailrelay_root }}/{{ item.path }}"
+        state: directory
+        owner: "{{ item.uid }}"
+        group: "{{ item.gid }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: '', uid: 0, gid: 0, mode: '0755'}
+        - {path: secrets, uid: 0, gid: 0, mode: '0711'}
+        - {path: secrets/egress, uid: 11004, gid: 11010, mode: '0700'}
+    - name: Provision existing password only to outbound worker
+      ansible.builtin.copy:
+        content: "{{ postfix_relay_password }}"
+        dest: "{{ mailrelay_root }}/secrets/egress/legacy_password"
+        owner: '11004'
+        group: '11010'
+        mode: '0600'
+      no_log: true
+      diff: false
+    - name: Generate short-lived pilot TLS certificate without printing private material
+      ansible.builtin.command:
+        argv: [openssl, req, -x509, -newkey, 'rsa:2048', -nodes, -days, '2', -subj, /CN=localhost, -addext, 'subjectAltName=DNS:localhost,IP:127.0.0.1', -keyout, '{{ mailrelay_root }}/secrets/smtp.key', -out, '{{ mailrelay_root }}/secrets/smtp.crt']
+        creates: "{{ mailrelay_root }}/secrets/smtp.key"
+      no_log: true
+    - name: Restrict pilot TLS identity to ingress UID
+      ansible.builtin.file:
+        path: "{{ mailrelay_root }}/secrets/{{ item }}"
+        owner: '11003'
+        group: '11010'
+        mode: '0600'
+      loop: [smtp.key, smtp.crt]
+    - name: Select fixed policy and initial YAML
+      ansible.builtin.set_fact:
+        mailrelay_accounts:
+          - profile: "{{ pilot_profile }}"
+            networks: [127.0.0.1/32]
+            senders: ["{{ pilot_sender }}"]
+            recipients: ["{{ mailrelay_pilot_recipient }}"]
+        mailrelay_configuration:
+          schema_version: 1
+          hostname: relay.pilot.invalid
+          default_profile: legacy
+          profiles: ["{{ pilot_profile }}"]
+          hosts:
+            - id: pilot
+              name: Isolated loopback pilot
+              networks: [127.0.0.1/32]
+              sender: "{{ pilot_sender }}"
+              profile: legacy
+      no_log: true
+  roles: [mailrelay_server]

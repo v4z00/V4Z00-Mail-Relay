@@ -1,0 +1,4 @@
+---
+mailrelay_client_host: ""
+mailrelay_client_port: 587
+mailrelay_client_ca_file: /etc/ssl/certs/ca-certificates.crt

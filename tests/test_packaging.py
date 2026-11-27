@@ -1,0 +1,19 @@
+from pathlib import Path
+import yaml
+
+
+def test_compose_tmpfs_entries_are_whole_mount_strings():
+    data = yaml.safe_load(Path("compose.yml").read_text())
+    for service in data["services"].values():
+        for mount in service.get("tmpfs", []):
+            assert isinstance(mount, str) and mount.startswith("/")
+    assert data["services"]["web"]["tmpfs"] == ["/tmp:rw,noexec,nosuid,size=16m"]
+
+
+def test_web_is_optional_and_no_docker_socket_or_user_management_is_packaged():
+    text = Path("compose.yml").read_text()
+    data = yaml.safe_load(text)
+    assert data["services"]["web"]["profiles"] == ["web"]
+    assert "docker.sock" not in text
+    assert not Path("app/accounts.py").exists()
+    assert "login-form" not in Path("app/static/index.html").read_text()

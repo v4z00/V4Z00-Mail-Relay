@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "commands": [
+    {
+      "name": "mail-relay",
+      "description": "Inspect the V4Z00 Mail Relay development add-on",
+      "handler": "bin/control.d/mail-relay.sh",
+      "feature": null,
+      "requires": [
+        "playbooks/services/mailrelay/ansible/deploy.yml",
+        "playbooks/services/mailrelay/compose.yml"
+      ],
+      "aliases": [
+        {
+          "name": "mail-relay",
+          "args": []
+        }
+      ]
+    }
+  ]
+}

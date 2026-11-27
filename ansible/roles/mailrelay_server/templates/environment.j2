@@ -1,0 +1,14 @@
+# Runtime settings. Mail rules are stored separately as YAML.
+MANAGEMENT_MODE={{ mailrelay_management_mode }}
+WEB_READ_ONLY={{ mailrelay_web_read_only | bool | ternary('true', 'false') }}
+PUBLIC_ORIGIN={{ mailrelay_public_origin }}
+WEB_BIND={{ mailrelay_web_bind }}
+WEB_PORT={{ mailrelay_web_port }}
+SMTP_BIND={{ mailrelay_smtp_bind }}
+SMTP_PORT_PUBLISH={{ mailrelay_smtp_port }}
+NODE_ID={{ mailrelay_node_id }}
+TRUSTED_PROXY_CIDRS={{ mailrelay_trusted_proxies }}
+{% if mailrelay_ha_enabled | bool %}
+RELAY_MACVLAN_NETWORK={{ mailrelay_macvlan_network }}
+RELAY_NODE_IP={{ mailrelay_node_ip }}
+{% endif %}

@@ -1,0 +1,14 @@
+---
+- name: Deploy V4Z00 Mail Relay on explicitly selected servers
+  hosts: "{{ mailrelay_target_group | default('mailrelay_servers') }}"
+  become: true
+  gather_facts: true
+  serial: 1
+  any_errors_fatal: true
+  pre_tasks:
+    - name: Require an explicit target limit
+      ansible.builtin.assert:
+        that: ansible_limit | default('') | length > 0
+        fail_msg: Use --limit HOST or GROUP.
+  roles:
+    - mailrelay_server

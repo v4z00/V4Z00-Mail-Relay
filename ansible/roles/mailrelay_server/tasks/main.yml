@@ -1,0 +1,248 @@
+---
+- name: Validate deployment intent and types
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == 'Debian'
+      - mailrelay_management_mode in ['standalone', 'ansible']
+      - mailrelay_web_enabled is boolean
+      - mailrelay_web_read_only is boolean
+      - mailrelay_ha_enabled is boolean
+      - mailrelay_apply is boolean
+      - mailrelay_root is match('^/[A-Za-z0-9_./-]+$')
+      - mailrelay_root not in ['/', '/opt', '/srv', '/root']
+      - "'..' not in mailrelay_root.split('/')"
+      - mailrelay_public_origin is match('^https?://[A-Za-z0-9.:-]+$')
+      - mailrelay_web_bind is match('^[0-9.]+$')
+      - mailrelay_smtp_bind is match('^[0-9.]+$')
+      - mailrelay_web_port | int >= 1024 and mailrelay_web_port | int <= 65535
+      - mailrelay_smtp_port | int >= 1024 and mailrelay_smtp_port | int <= 65535
+      - mailrelay_node_id is match('^[A-Za-z0-9_.-]+$')
+      - mailrelay_trusted_proxies is match('^[0-9a-fA-F:.,/ ]*$')
+      - mailrelay_configuration | length > 0
+      - mailrelay_accounts | length > 0
+      - not mailrelay_ha_enabled or mailrelay_management_mode == 'ansible'
+    fail_msg: Validate paths, ownership, ports and configuration before deployment.
+
+- name: Read existing ownership marker
+  ansible.builtin.stat:
+    path: "{{ mailrelay_root }}/.management-mode"
+  register: mailrelay_marker
+
+- name: Read existing stack path
+  ansible.builtin.stat:
+    path: "{{ mailrelay_root }}/compose.yml"
+  register: mailrelay_existing
+
+- name: Refuse implicit adoption of an existing stack
+  ansible.builtin.assert:
+    that: not mailrelay_existing.stat.exists or mailrelay_marker.stat.exists
+    fail_msg: Existing stack has no ownership marker. Export and review it before adoption; use a new directory for a pilot.
+
+- name: Read previous ownership
+  ansible.builtin.slurp:
+    src: "{{ mailrelay_root }}/.management-mode"
+  register: mailrelay_previous
+  when: mailrelay_marker.stat.exists
+
+- name: Prevent configuration drift from an implicit ownership change
+  ansible.builtin.assert:
+    that: mailrelay_previous.content | b64decode | trim == mailrelay_management_mode
+    fail_msg: Ownership change blocked. Export and reconcile the active YAML before migrating ownership.
+  when: mailrelay_marker.stat.exists
+
+- name: Validate HA addresses without shell interpolation
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - >-
+        import ipaddress,sys;
+        a,b=map(ipaddress.IPv4Address,sys.argv[1:3]);
+        vip=ipaddress.IPv4Interface(sys.argv[3]);
+        assert len({a,b,vip.ip})==3;
+        assert all(x in vip.network and x not in (vip.network.network_address,vip.network.broadcast_address) for x in (a,b,vip.ip))
+      - "{{ mailrelay_node_ip }}"
+      - "{{ mailrelay_peer_ip }}"
+      - "{{ mailrelay_vip }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  when: mailrelay_ha_enabled
+
+- name: Validate HA identifiers
+  ansible.builtin.assert:
+    that:
+      - mailrelay_macvlan_network is match('^[A-Za-z0-9_.-]+$')
+      - mailrelay_vrrp_id is integer and mailrelay_vrrp_id >= 1 and mailrelay_vrrp_id <= 255
+      - mailrelay_vrrp_priority is integer and mailrelay_vrrp_priority >= 1 and mailrelay_vrrp_priority <= 254
+    fail_msg: Supply an existing macvlan network and unique VRRP instance settings.
+  when: mailrelay_ha_enabled
+
+- name: Show explicit deployment plan
+  ansible.builtin.debug:
+    msg: >-
+      Source={{ mailrelay_source_dir }}, target={{ mailrelay_root }},
+      ownership={{ mailrelay_management_mode }}, web={{ mailrelay_web_enabled }},
+      HA={{ mailrelay_ha_enabled }}. Apply={{ mailrelay_apply }}.
+      SMTP certificate/key and provider secrets must already be provisioned under target/secrets.
+      Standalone .env and mail YAML are retained. VRRP has no quorum/fencing.
+
+- name: Stage and start this application only
+  when: mailrelay_apply or ansible_check_mode
+  block:
+    - name: Create application directories
+      ansible.builtin.file:
+        path: "{{ mailrelay_root }}/{{ item.path }}"
+        state: directory
+        owner: "{{ item.uid }}"
+        group: "{{ item.gid }}"
+        mode: "{{ item.mode | default('0750') }}"
+      loop:
+        - {path: '', uid: 0, gid: 0, mode: '0755'}
+        - {path: data, uid: 11001, gid: 11011, mode: '2750'}
+        - {path: data/config, uid: 11001, gid: 11011, mode: '2750'}
+        - {path: runtime, uid: 11002, gid: 11010}
+        - {path: ipc, uid: 11002, gid: 11011}
+        - {path: status, uid: 11003, gid: 11011}
+        - {path: managed, uid: 0, gid: 11010}
+        - {path: policy, uid: 0, gid: 11010}
+        - {path: secrets, uid: 0, gid: 0, mode: '0711'}
+        - {path: secrets/egress, uid: 11004, gid: 11010, mode: '0700'}
+
+    - name: Copy application-owned source files
+      ansible.builtin.copy:
+        src: "{{ mailrelay_source_dir }}/{{ item }}"
+        dest: "{{ mailrelay_root }}/"
+        owner: root
+        group: root
+        mode: preserve
+        backup: true
+      loop: [app, docker, tools, Dockerfile, requirements.txt, Dockerfile.dockerignore, compose.yml, compose.hostdata.yml, compose.macvlan.yml]
+
+    - name: Write runtime settings with a backup
+      ansible.builtin.template:
+        src: environment.j2
+        dest: "{{ mailrelay_root }}/.env"
+        owner: root
+        group: root
+        mode: '0600'
+        backup: true
+        force: "{{ mailrelay_management_mode == 'ansible' }}"
+
+    - name: Stage proposed mail configuration for validation
+      ansible.builtin.copy:
+        content: "{{ mailrelay_configuration | to_nice_yaml }}"
+        dest: "{{ mailrelay_root }}/managed/pending.yml"
+        owner: root
+        group: '11010'
+        mode: '0640'
+      no_log: true
+      when: mailrelay_configuration | length > 0
+
+    - name: Provision immutable operator account bindings (no secret values)
+      ansible.builtin.copy:
+        content: "{{ {'accounts': mailrelay_accounts} | to_nice_yaml }}"
+        dest: "{{ mailrelay_root }}/policy/accounts.yml"
+        owner: root
+        group: '11010'
+        mode: '0640'
+        backup: true
+      no_log: true
+
+    - name: Write node-specific VRRP settings
+      ansible.builtin.template:
+        src: keepalived.conf.j2
+        dest: "{{ mailrelay_root }}/keepalived.conf"
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+      when: mailrelay_ha_enabled
+
+    - name: Record configuration ownership
+      ansible.builtin.copy:
+        content: "{{ mailrelay_management_mode }}\n"
+        dest: "{{ mailrelay_root }}/.management-mode"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Select compose files and optional web service
+      ansible.builtin.set_fact:
+        mailrelay_compose_argv: >-
+          {{ ['docker', 'compose', '-f', 'compose.yml', '-f', 'compose.hostdata.yml']
+             + (['-f', 'compose.macvlan.yml'] if mailrelay_ha_enabled else [])
+             + (['--profile', 'web'] if mailrelay_web_enabled else []) }}
+
+    - name: Validate rendered Compose without displaying configuration
+      ansible.builtin.command:
+        argv: "{{ mailrelay_compose_argv + ['config', '--quiet'] }}"
+        chdir: "{{ mailrelay_root }}"
+      changed_when: false
+      when: not ansible_check_mode
+      no_log: true
+
+    - name: Build application image before validating the mail schema
+      ansible.builtin.command:
+        argv: "{{ mailrelay_compose_argv + ['build'] }}"
+        chdir: "{{ mailrelay_root }}"
+      changed_when: true
+      when: not ansible_check_mode
+      no_log: true
+
+    - name: Validate provided YAML using the installed application contract
+      ansible.builtin.command:
+        argv: "{{ mailrelay_compose_argv + ['run', '--rm', '--no-deps', 'broker', 'python', '-m', 'app.validate_operator', '/managed/pending.yml'] }}"
+        chdir: "{{ mailrelay_root }}"
+      changed_when: false
+      when: not ansible_check_mode and mailrelay_configuration | length > 0
+      no_log: true
+
+    - name: Activate validated Ansible-owned configuration atomically
+      ansible.builtin.copy:
+        src: "{{ mailrelay_root }}/managed/pending.yml"
+        remote_src: true
+        dest: "{{ mailrelay_root }}/managed/active.yml"
+        owner: root
+        group: '11010'
+        mode: '0640'
+        backup: true
+      no_log: true
+      when: not ansible_check_mode
+
+    - name: Seed validated standalone YAML without replacing local changes
+      ansible.builtin.copy:
+        src: "{{ mailrelay_root }}/managed/pending.yml"
+        remote_src: true
+        dest: "{{ mailrelay_root }}/data/config/draft.yml"
+        owner: '11001'
+        group: '11011'
+        mode: '0640'
+        force: false
+      no_log: true
+      when: not ansible_check_mode and mailrelay_management_mode == 'standalone' and mailrelay_configuration | length > 0
+
+    - name: Start only this Compose project and wait for health
+      ansible.builtin.command:
+        argv: "{{ mailrelay_compose_argv + ['up', '-d', '--build', '--wait', '--wait-timeout', '180', '--force-recreate'] }}"
+        chdir: "{{ mailrelay_root }}"
+      register: mailrelay_up
+      changed_when: "'Created' in mailrelay_up.stderr or 'Recreated' in mailrelay_up.stderr or 'Started' in mailrelay_up.stderr"
+      when: not ansible_check_mode
+      no_log: true
+
+    - name: Stop optional web service when explicitly disabled
+      ansible.builtin.command:
+        argv: "{{ mailrelay_compose_argv + ['stop', 'web'] }}"
+        chdir: "{{ mailrelay_root }}"
+      register: mailrelay_web_stop
+      changed_when: "'Stopped' in mailrelay_web_stop.stderr"
+      when: not ansible_check_mode and not mailrelay_web_enabled
+
+    - name: Report verified project container state
+      ansible.builtin.command:
+        argv: "{{ mailrelay_compose_argv + ['ps'] }}"
+        chdir: "{{ mailrelay_root }}"
+      changed_when: false
+      when: not ansible_check_mode

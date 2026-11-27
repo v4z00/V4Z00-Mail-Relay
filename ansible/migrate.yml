@@ -1,0 +1,43 @@
+---
+- name: Export a private migration proposal from one resolved legacy host
+  hosts: "{{ mailrelay_migration_source | default('mailrelay_legacy_source') }}"
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    mailrelay_migration_root: /root/private-mailrelay-migration
+    mailrelay_migration_apply: ""
+  tasks:
+    - name: Require one explicitly selected source and destination hostname
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - ansible_play_hosts_all | length == 1
+          - mailrelay_new_hostname is defined
+          - mailrelay_migration_hosts is defined
+          - mailrelay_migration_hosts is sequence and mailrelay_migration_hosts is not string
+          - mailrelay_migration_hosts | length > 0
+        fail_msg: Select one legacy credential source and explicitly list the hosts whose IP rules should be proposed.
+
+    - name: Resolve only the required legacy variables into the migration tool
+      ansible.builtin.command:
+        argv: >-
+          {{ [ansible_playbook_python, playbook_dir + '/../tools/migration.py',
+              '--source-stdin', '--destination', mailrelay_migration_root,
+              '--relay-hostname', mailrelay_new_hostname]
+             + (['--apply', mailrelay_migration_apply] if mailrelay_migration_apply | length > 0 else []) }}
+        stdin: >-
+          {{ {'postfix_relay_host': postfix_relay_host,
+              'postfix_relay_port': postfix_relay_port,
+              'postfix_relay_user': postfix_relay_user,
+              'postfix_relay_password': postfix_relay_password,
+              'postfix_mail_domain': postfix_mail_domain,
+              'postfix_sender_aliases': postfix_sender_aliases | default({}),
+              'hosts': mailrelay_migration_hosts} | to_json }}
+      delegate_to: localhost
+      become: false
+      no_log: true
+      changed_when: mailrelay_migration_apply | length > 0
+
+    - name: Report only the private review path
+      ansible.builtin.debug:
+        msg: "Review {{ mailrelay_migration_root }}/PLAN.json. No legacy client or running relay was modified."

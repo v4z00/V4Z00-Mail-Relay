@@ -1,0 +1,71 @@
+---
+- name: Validate credential-free client configuration
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == 'Debian'
+      - mailrelay_client_host is match('^[A-Za-z0-9][A-Za-z0-9.-]+$')
+      - mailrelay_client_port | int >= 1 and mailrelay_client_port | int <= 65535
+      - mailrelay_client_ca_file is match('^/[A-Za-z0-9_./-]+$')
+    fail_msg: Supply the certificate's DNS hostname and a trusted CA file.
+
+- name: Install local Postfix client
+  ansible.builtin.apt:
+    name: [postfix, ca-certificates]
+    state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Check whether postconf exists for a check-mode preview
+  ansible.builtin.stat:
+    path: /usr/sbin/postconf
+  register: mailrelay_postconf
+
+- name: Read current client parameters
+  ansible.builtin.command:
+    argv: [postconf, -h, "{{ item.key }}"]
+  loop: "{{ mailrelay_client_settings | dict2items }}"
+  vars:
+    mailrelay_client_settings:
+      relayhost: "[{{ mailrelay_client_host }}]:{{ mailrelay_client_port }}"
+      smtp_sasl_auth_enable: 'no'
+      smtp_sasl_password_maps: ''
+      smtp_tls_security_level: verify
+      smtp_tls_CAfile: "{{ mailrelay_client_ca_file }}"
+      inet_interfaces: loopback-only
+  register: mailrelay_client_current
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode or mailrelay_postconf.stat.exists
+
+- name: Initialize client change state
+  ansible.builtin.set_fact:
+    mailrelay_client_needs_change: false
+
+- name: Determine whether the client configuration differs
+  ansible.builtin.set_fact:
+    mailrelay_client_needs_change: true
+  loop: "{{ mailrelay_client_current.results | default([]) }}"
+  when: item.stdout is defined and item.stdout != item.item.value
+
+- name: Back up main.cf before a client setting changes
+  ansible.builtin.copy:
+    src: /etc/postfix/main.cf
+    dest: "/etc/postfix/main.cf.mailrelay-{{ ansible_date_time.iso8601_basic_short }}"
+    remote_src: true
+    force: false
+    mode: '0600'
+  when: mailrelay_client_needs_change
+
+- name: Set only changed client parameters without credentials
+  ansible.builtin.command:
+    argv: [postconf, -e, "{{ item.item.key }}={{ item.item.value }}"]
+  loop: "{{ mailrelay_client_current.results }}"
+  when: item.stdout is defined and item.stdout != item.item.value
+  changed_when: true
+  notify: Restart mailrelay client Postfix
+
+- name: Enable the local queue
+  ansible.builtin.systemd:
+    name: postfix
+    enabled: true
+    state: started

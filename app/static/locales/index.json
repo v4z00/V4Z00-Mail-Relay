@@ -1,0 +1,7 @@
+{
+  "fallback": "en",
+  "languages": {
+    "en": {"label": "English", "locale": "en-GB"},
+    "de": {"label": "Deutsch", "locale": "de-DE"}
+  }
+}

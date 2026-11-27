@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+secrets/
+data/
+status/
+
+# Local operational evidence, never part of the public source package.
+ARBEITSSTAND.md
+/runtime/
+/ipc/
+/policy/
+/pilot-state/

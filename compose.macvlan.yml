@@ -1,0 +1,31 @@
+# Requires Docker Compose >= 2.24.4 (!reset support).
+# docker compose -f compose.yml -f compose.macvlan.yml --profile web up -d --build
+services:
+  relay:
+    environment:
+      HA_MODE: vrrp-without-quorum
+    ports: !reset []
+    networks:
+      relay_lan:
+        ipv4_address: ${RELAY_NODE_IP:?Set a free fixed IP for this relay}
+  keepalived:
+    image: v4z00-mailrelay-keepalived:0.1.0
+    build:
+      context: .
+      dockerfile: docker/keepalived.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      relay:
+        condition: service_healthy
+    network_mode: service:relay
+    cap_add: [NET_ADMIN, NET_RAW]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./keepalived.conf:/etc/keepalived/keepalived.conf:ro
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: "2"}
+networks:
+  relay_lan:
+    external: true
+    name: ${RELAY_MACVLAN_NETWORK:?Set an existing Ansible-managed macvlan network}

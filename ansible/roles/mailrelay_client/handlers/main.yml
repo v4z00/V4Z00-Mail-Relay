@@ -1,0 +1,5 @@
+---
+- name: Restart mailrelay client Postfix
+  ansible.builtin.systemd:
+    name: postfix
+    state: restarted

@@ -1,0 +1,22 @@
+schema_version: 1
+hostname: relay.example.org
+default_profile: smtp
+profiles:
+- id: smtp
+  name: Example SMTP
+  kind: smtp
+  server: smtp.example.org
+  port: 587
+  security: starttls
+  username: ''
+  secret_file: ''
+  tenant_id: ''
+  client_id: ''
+hosts:
+- id: example-host
+  name: Example host
+  networks:
+  - 192.0.2.10/32
+  sender: system@example.org
+  profile: smtp
+  enabled: false

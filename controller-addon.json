@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "kind": "addon",
+  "name": "MailRelay",
+  "authentication": "anonymous",
+  "mount_prefix": "playbooks/services/mailrelay",
+  "payload": [
+    "app/",
+    "ansible/",
+    "docker/",
+    "tools/",
+    "examples/",
+    "Dockerfile",
+    "Dockerfile.dockerignore",
+    "compose.yml",
+    "compose.hostdata.yml",
+    "compose.macvlan.yml",
+    "requirements.txt",
+    "README.md",
+    "README.de.md",
+    "ARCHITECTURE.de.md",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    "integration/mail-relay.json": "bin/control.d/mail-relay.json",
+    "integration/mail-relay.sh": "bin/control.d/mail-relay.sh",
+    "integration/mail-relay.md": "descriptions/commands/mail-relay.md"
+  },
+  "replaces": []
+}
