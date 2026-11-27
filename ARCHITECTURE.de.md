@@ -83,11 +83,13 @@ kopiert und dort erneut gegen die angeforderte Revision geprüft.
 
 ## Secrets und Kontobindungen
 
-Die UI bekommt keine Secret-Eingabefelder und keine Secret-Lese- oder
-Schreibschnittstelle. Auch eine maskierte Passworteingabe würde den UI-Prozess
-zum Empfänger des Klartexts machen. Neue SMTP-/OAuth-Konten werden über den
-geschützten Betriebsweg provisioniert; die UI zeigt nur verfügbare Kontoreferenzen,
-Konfigurationsstatus und gegebenenfalls Ablaufzeit/Fingerprint.
+Im Ansible-Modus ist die UI schreibgeschützt. Betreiber provisionieren die
+Zugangsdaten über Ansible oder geschützte Dateien. Standalone kann ein optionaler
+Dienst neue Zugangsdaten über einen Unix-Socket entgegennehmen. Er hat kein
+Netzwerk und kennt nur feste Aufträge für das Schreiben und die Abfrage von
+Kontometadaten. Es gibt keinen Auftrag zum Lesen von Zugangsdaten. Das Formular
+leert die Eingabe nach dem Versuch. Eine bereits kompromittierte Oberfläche
+kann einen Wert im Moment der Eingabe abgreifen.
 
 Es gibt kein selbst erfundenes Secret-Dateiformat und keine Zugangsdatenbank.
 Private Schlüssel verwenden das native PEM-Format, Google-Credentials das
@@ -122,11 +124,13 @@ TLS-Identität, Authentisierungsart, Anmeldeidentität und Secret-Zuweisung sind
 aneinander gebunden. Die UI darf weder beliebige Dateipfade noch Token-Endpunkte
 oder CA-/TLS-Ausnahmen vorgeben.
 
-Weitere Grenzen umfassen zulässige From-Adressen, Quellnetze, gegebenenfalls
-Empfängerdomänen sowie Versand-/Auftragslimits. Eine UI-Übernahme darf diese
-Grenzen nicht erweitern. Sonst wäre trotz nicht lesbarer Secrets ein Missbrauch
-des berechtigten Versandwegs möglich. Egress-Firewallregeln erlauben nur die
-vorgesehenen Mail- und Token-Gegenstellen.
+Im Ansible-Modus legt der Betreiber auch Quellnetze, Absender und Empfänger
+fest. Standalone darf die UI diese Einstellungen ändern. Der Broker aktiviert
+nur unveränderte Kontoversionen, die der Provisionierungsdienst bestätigt hat.
+Wechselt die Gegenstelle oder Anmeldeidentität, ist ein neues Secret nötig.
+Bei Aktivierung einer Ersetzung wird der vorherige Bezug gesperrt. Eine dabei
+abgelöste, von der UI angelegte Datei wird entfernt. Betreiberdateien bleiben
+in der Verantwortung des Betreibers.
 
 ## M365 und minimale Gegenstellenrechte
 
@@ -194,7 +198,7 @@ erzeugen. Es gibt keine Zusage für genau-einmal-Zustellung oder 0,5 Sekunden Fa
 
 | Szenario | Begrenzung | Verbleibendes Risiko / Abnahme |
 | --- | --- | --- |
-| UI vollständig übernommen | Eigener UID, keine Secret-Mounts, kein Executor, feste Jobs und Kontobindungen | Entwürfe und zulässige Aktionen bleiben angreifbar; Limits, unveränderbare Grenzen und Audit separat testen |
+| UI vollständig übernommen | Eigener UID, keine Secret-Mounts, kein Executor, feste Jobs und Kontobindungen | Frisch eingegebene Secrets und zulässige Aktionen bleiben angreifbar. Ansible-Betrieb hält auch die Eingabe außerhalb der UI. |
 | Konfigurations-/Command-Injection | Strikte Datentypen, feste Pfade, unveränderbarer Ansible-Code, kein freies Jinja/CLI | Parser-, Symlink-, Race- und abgelehnte Jobfälle mit realen getrennten UIDs nachweisen |
 | Secret-Abfluss an fremden SMTP-Server | Feste Bindung aus Endpoint, Identität und Secret; Egress-Allowlist | Negative Exfiltrationstests erforderlich; nur maskierte Eingabe oder Log-Redaktion genügt nicht |
 | Ausgehender Worker übernommen | Nur benötigte Kontosecrets, scoped Providerrechte, getrennte Kontoworker wo nötig | Aktuell erlaubtes Postfach bleibt missbrauchbar; Limits und Rotation erforderlich |

@@ -15,11 +15,11 @@ def main():
     if (root/'managed/active.yml').exists() or (root/'policy/accounts.yml').exists():
         raise SystemExit('Existing configuration retained; bootstrap is one-time only')
     profile = dict(id='primary', name='Primary SMTP', kind='smtp',
-        server=os.environ['SMTP_HOST'], port=int(os.environ.get('SMTP_PORT','587')),
+        server=os.environ.get('SMTP_HOST','smtp.invalid'), port=int(os.environ.get('SMTP_PORT','587')),
         security=os.environ.get('SMTP_SECURITY','starttls'), username=os.environ.get('SMTP_USERNAME',''),
         secret_file=os.environ.get('SMTP_PASSWORD_FILE','/run/secrets/smtp_password') if os.environ.get('SMTP_USERNAME') else '')
     config = Config.model_validate(dict(hostname=os.environ.get('RELAY_HOSTNAME','relay.example.org'), default_profile='primary', profiles=[profile], hosts=[]))
-    sender = os.environ['MAIL_FROM']
+    sender = os.environ.get('MAIL_FROM','relay@example.org')
     from app.config import mailbox
     mailbox(sender)
     networks = os.environ.get('ALLOWED_NETWORKS','127.0.0.1/32').split(',')
@@ -27,7 +27,7 @@ def main():
     for net in networks:
         if ipaddress.ip_network(net,strict=True).prefixlen == 0:
             raise SystemExit('Global network not permitted')
-    for name,uid,gid,mode in [('',0,0,0o755),('data',11001,11011,0o2750),('data/config',11001,11011,0o2750),('runtime',11002,11010,0o750),('ipc',11002,11011,0o750),('status',11003,11011,0o750),('managed',0,11010,0o750),('policy',0,11010,0o750),('secrets',0,0,0o711),('secrets/egress',11004,11010,0o700)]:
+    for name,uid,gid,mode in [('',0,0,0o755),('data',11001,11011,0o2750),('data/config',11001,11011,0o2750),('runtime',11002,11010,0o750),('ipc',11002,11011,0o750),('status',11003,11011,0o750),('managed',0,11010,0o750),('policy',11004,11010,0o750),('account-ipc',11004,11011,0o750),('secrets',0,0,0o711),('secrets/egress',11004,11010,0o700)]:
         path=root/name
         if path.is_symlink(): raise SystemExit('Symlink directory rejected')
         path.mkdir(exist_ok=True)

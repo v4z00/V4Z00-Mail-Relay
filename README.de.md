@@ -7,62 +7,35 @@
 Systemmeldungen über TLS annehmen, Quellhosts ausgehenden Mailkonten zuordnen
 und die Konfiguration ohne Secrets über eine Weboberfläche oder Ansible pflegen.
 
-**Docker-Pilot auf zwei Hosts am 27.11.2026 geprüft.** Eine freigegebene
-SMTP-Testmail hat einen Postfix-Queue-Neustart überstanden und ist angekommen.
-Der Pilot funktioniert; produktive Abnahme, echte OAuth-Berechtigungsprüfung und
-VIP-Umschaltung stehen noch aus.
+Ein erster Docker-Pilot auf zwei Hosts hat am 27.11.2026 SMTP-Zustellung
+und Queue-Wiederherstellung bestätigt. Live-OAuth und VIP-Failover sind offen.
 
-Der Stack enthält Postfix-Warteschlangen, getrennte SMTP-Eingangs- und Versandprozesse,
-optionales Keepalived/Macvlan, mehrere ausgehende Konten und genau eine
-Konfigurationshoheit. Unter Ansible-Hoheit ist die Weboberfläche schreibgeschützt;
-im eigenständigen Betrieb lässt sie sich vollständig abschalten. Anmeldung und
-Zugriffsschutz übernehmen Reverse Proxy und Firewall. Es gibt keine interne
-Benutzerverwaltung.
-
-Der Webprozess darf keine Provider-Secrets, privaten Schlüssel, Agent-Sockets
-oder allgemeinen Ausführungsrechte erhalten. Neue Konten werden außerhalb der
-UI über Docker Secrets oder geschützte native Dateien provisioniert. Die UI
-wählt ausschließlich vom Betreiber vorbereitete Kontobindungen. Secret-Werte
-in Umgebungsvariablen und eigene Zugangsdaten-Speicher sind verboten.
+Die Konfiguration gehört entweder Standalone oder Ansible. Standalone lassen
+sich YAML und mit dem optionalen Provisionierungsdienst auch Mail-Zugangsdaten
+bearbeiten. Im Ansible-Modus ist die UI schreibgeschützt. Reverse Proxy und
+Firewall regeln den Zugang.
 
 ## Verbindliche Sicherheitsregeln: Assume Breach
 
-Ausgangspunkt ist eine vollständig kompromittierte UI. Diese Regeln gelten für
-jede Implementierung, jedes Deployment und jede spätere Erweiterung:
-
-1. **Prozesse und Identitäten trennen.** Eine Ansible-UI läuft unprivilegiert als
-   `ansible-ui`, die Ausführung getrennt als `ansible-runner`. Die UI kann keine
-   SSH-Schlüssel, Agent-Sockets, Keytabs, Ticket-Caches oder Vault-Passwortdateien
-   lesen. Ein lokaler Kanal akzeptiert ausschließlich freigegebene Playbook-/Job-
-   Namen. Der Runner löst feste Pfade und Ziele aus betreibereigenem Code auf.
-   Freie Shellbefehle, Parameter, Pfade, Plugins oder durch die UI beschreibbare
-   Ausführungskonfiguration sind ausgeschlossen.
-2. **Kein eigener Zugangsdaten-Speicher und keine Klartext-Secret-ENV.** Keine
-   Zugangsdatenbank und kein eigenes Secret-Format implementieren. Auf dem Host
-   Ansible Vault, `ssh-agent` und kurzlebige Kerberos-Tickets nutzen. Mailprozesse
-   erhalten ausschließlich die benötigten Docker Secrets oder nativen Schlüssel-/
-   Zugangsdaten-Dateien mit Modus `0600` und passendem Besitzer. Die UI erhält
-   keine Secret-Mounts, Uploads oder Secret-Eingabefelder. In ENV sind nur nicht
-   geheime Einstellungen und Dateireferenzen erlaubt. Swarm mountet Linux-Secrets
-   im RAM; Compose-Datei-Secrets sind Bind-Mounts. Eine geforderte RAM-Ablage muss
-   deshalb ausdrücklich provisioniert werden.
-3. **Keine Secret-Offenlegung.** Passwörter, private Schlüssel, Tokens und
-   vollständige Authentisierungsheader dürfen weder in UI/TUI, Fehlern, Logs,
-   Audit-Einträgen, Dumps noch CLI-Argumenten erscheinen. Nur freigegebene
-   Statusfelder, Ablaufzeit, Fehlercodes und optional öffentliche Zertifikats-
-   Fingerabdrücke ausgeben. Sensible Ansible-Aufgaben verwenden `no_log`;
-   Fehlerpfade werden mit synthetischen Canary-Secrets geprüft.
-4. **Schadensbereich begrenzen.** Jedes Konto ist außerhalb der UI an erlaubte
-   Gegenstellen, TLS-Identitäten, Absender und Quellnetze gebunden. Für M365
-   Client Credentials mit Zertifikat und die Exchange-Online-App-RBAC-Rolle
-   `Application SMTP.SendAsApp` bevorzugen, auf das Relay-Postfach begrenzt.
-   Erlaubten und abgewiesenen Postfachzugriff prüfen und zusätzliche tenantweite
-   Grants ausschließen.
-
-Zugriffsschutz durch Reverse Proxy und Firewall ergänzt diese Grenzen. Er
-ersetzt die Prozesstrennung nicht. Die tatsächlichen UID-/Mount-Grenzen und die Abwehr fremder IPC-Aufträge wurden
-in Docker geprüft. Gegenstellen-Rechte und HA-Umgebung benötigen eigene Abnahmen. Details stehen im
-[vollständigen Sicherheitsentwurf](ARCHITECTURE.de.md).
+1. **Identitäten trennen.** Der Webcontainer hat keinen Docker-Socket und
+   keinen Secret-Mount. Der Unix-Socket prüft die UID und nimmt feste Aufträge an.
+   Eine Ansible-UI läuft als `ansible-ui`. Der getrennte `ansible-runner`
+   nimmt nur freigegebene Aufträge an. SSH-Schlüssel, Agent-Sockets,
+   Kerberos-Tickets und Vault-Passwörter bleiben außerhalb der UI.
+2. **Native Zugangsdaten-Dateien verwenden.** Docker Secrets oder Dateien mit
+   passenden Besitzern und Modus `0600` verwenden. Für Ansible eignen sich Vault,
+   `ssh-agent` und kurzlebige Kerberos-Tickets. Keine eigene Secret-Datenbank und
+   keine Klartext-Secrets in Umgebungsvariablen.
+3. **Secrets aus Ausgaben heraushalten.** Das Standalone-Formular überträgt einen
+   neuen Wert einmal und leert die Eingabe. Gespeicherte Werte gelangen weder
+   zurück in den Browser noch in YAML, Export, Logs, Changelog und CLI-Argumente.
+   Die UI kann neue Werte während der Eingabe sehen. Für Fernzugriff HTTPS und
+   beim Provisionieren über Ansible `no_log` verwenden.
+4. **Zugangsdaten an ihre Gegenstelle binden.** Bei einer anderen TLS-Gegenstelle
+   oder Anmeldeidentität sind neue Zugangsdaten nötig. Im verwalteten Modus legt
+   Ansible die Kontorichtlinie fest. Für M365 Zertifikate bevorzugen und die
+   Exchange-Online-App-RBAC-Rolle `Application SMTP.SendAsApp` auf das
+   Relay-Postfach beschränken. Erlaubte und abgewiesene Postfächer testen.
 
 ## Sprachen
 
@@ -87,7 +60,7 @@ ausführen.
 - [Werkzeug für einen privaten Migrationsentwurf](tools/migration.py)
 - [Ansible-Deployment-Rolle](ansible/deploy.yml)
 
-Der Stack besteht aus fünf Diensten, gebaut aus drei Dockerfile-Zielen:
+Der Stack umfasst fünf Dienste und einen optionalen Provisionierungsdienst.
 
 | Dienst | Identität | Zugriff |
 | --- | --- | --- |
@@ -96,15 +69,11 @@ Der Stack besteht aus fünf Diensten, gebaut aus drei Dockerfile-Zielen:
 | `relay` | UID 11003 | Verpflichtendes STARTTLS und ausschließlich TLS-Serverschlüssel |
 | `queue` | Postfix-Master / Postfix-Benutzer | Dauerhaftes benanntes Queue-Volume; nur lokales SMTP |
 | `egress` | UID 11004 | Kontorichtlinie und native Provider-Zugangsdaten |
+| `provisioner` (Standalone) | UID 11004 | Getrennter Dienst ohne Netzwerk, schreibt native Dateien |
 
-Der Broker prüft Linux-Peer-Identität, begrenzte Nachrichten, sichere Entwurfsdateien,
-Revisionshash und feste Kontobindungen. Über die UI geänderte SMTP-Gegenstellen,
-Identitäten, Secret-Zuordnungen, Quellnetze oder Absender dürfen die Betreiber-
-richtlinie nicht erweitern. Die Webseite bietet keinerlei Ansible-Ausführung an.
-Die UI hat ein eigenes Bridge-Netz. Queue und Versand teilen ausschließlich den
-Netzwerk-Namespace des Eingangs und lauschen auf Loopback. Das Bridge-Netz sperrt
-den Internet-Ausgang einer kompromittierten UI nicht; falls erforderlich, diesen
-zusätzlich durch Host-Regeln beschränken.
+Der Broker prüft beim Aktivieren die Kontobindungen der gespeicherten Revision.
+Queue und Versand lauschen im Netzwerk-Namespace des Relays. Die UI nutzt eine
+eigene Bridge. Den Zugang über Reverse Proxy und Firewall einschränken.
 
 ## Docker-Schnellstart
 
@@ -135,13 +104,25 @@ Ohne `--profile web` startet keine UI. Eine bereits laufende UI zusätzlich mit
 `docker compose stop web` stoppen. `WEB_READ_ONLY=true` erlaubt eigenständige
 Leseansicht. `MANAGEMENT_MODE=ansible` erzwingt Schreibschutz in API und Broker.
 
-Erlaubte Hosts und Absender in der UI eintragen, Entwurf speichern und aktivieren.
-Kontogegenstellen und Zugangsdaten liegen beim Betreiber; Hostregeln dürfen
-`policy/accounts.yml` ausschließlich einschränken. Weitere SMTP-/OAuth-Konten
-benötigen außerhalb der UI provisionierte native Dateien und Kontobindungen sowie
-einen geprüften Broker-/Versand-Neustart. Vertrauliche Dateien gehören weder ins
-Git noch in Images. Native Dateien liegen auf dem Datenträger; für geforderte
-RAM-Ablage ausdrücklich tmpfs oder Swarm-Secrets provisionieren.
+Für die Kontobearbeitung im Standalone-Modus den optionalen Dienst starten:
+
+```sh
+docker compose --profile web --profile standalone up -d --build --wait
+```
+
+Unter **Versandprofile** ein Konto bearbeiten oder hinzufügen. Anschließend den
+YAML-Entwurf speichern und aktivieren. Bei gleicher Gegenstelle und Identität
+lässt ein leeres Secret-Feld die gespeicherten Zugangsdaten bestehen. M365-PEM
+und Google-Authorized-User-JSON lassen sich als native Dateien eingeben.
+Zur Rotation einen neuen Wert eingeben und den Entwurf aktivieren.
+Für extern provisionierte Zugangsdaten genügt `--profile web`.
+Native Dateien liegen standardmäßig auf dem Datenträger. Bei tmpfs die
+Wiederherstellung der Zugangsdaten nach einem Neustart einplanen.
+
+Bestehende Standalone-Installationen brauchen das Verzeichnis `account-ipc`
+und die Rechte auf `policy`, die die aktualisierte Ansible-Rolle setzt.
+Ansible-verwaltete Installationen verwenden nur das Web-Profil und bekommen ihre
+Zugangsdaten vom Betreiber.
 
 ## Ansible und HA
 

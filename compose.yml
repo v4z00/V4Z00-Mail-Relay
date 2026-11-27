@@ -1,6 +1,6 @@
 name: v4z00-mailrelay
 x-worker: &worker
-  image: v4z00-mailrelay-worker:0.2.0
+  image: v4z00-mailrelay-worker:0.2.2
   build: {context: ., target: worker}
   restart: unless-stopped
   read_only: true
@@ -20,13 +20,14 @@ services:
     command: [python, -m, app.broker]
     environment:
       MANAGEMENT_MODE: ${MANAGEMENT_MODE:-standalone}
+      WEB_READ_ONLY: ${WEB_READ_ONLY:-false}
       DATA_FILE_MODE: "640"
     volumes:
       - ./data:/drafts:ro
       - ./runtime:/runtime
       - ./ipc:/ipc
       - ./managed:/managed:ro
-      - ./policy/accounts.yml:/policy/accounts.yml:ro
+      - ./policy:/policy:ro
     healthcheck:
       test: [CMD, python, -c, "from pathlib import Path; assert Path('/ipc/activate.sock').is_socket() and Path('/runtime/active.yml').is_file()"]
       interval: 5s
@@ -75,7 +76,9 @@ services:
     network_mode: service:relay
     depends_on: [relay]
     stop_grace_period: 200s
-    environment: {MAILRELAY_ROLE: egress}
+    environment:
+      MAILRELAY_ROLE: egress
+      MANAGEMENT_MODE: ${MANAGEMENT_MODE:-standalone}
     healthcheck:
       test: [CMD, python, -c, "import smtplib; s=smtplib.SMTP('127.0.0.1',2526,timeout=2); assert s.noop()[0]==250; s.quit()"]
       interval: 10s
@@ -83,12 +86,34 @@ services:
       retries: 3
     volumes:
       - ./runtime:/runtime:ro
-      - ./policy/accounts.yml:/policy/accounts.yml:ro
+      - ./policy:/policy:ro
       # Operator-owned credential directory: never mounted in web, broker or ingress.
       - ./secrets/egress:/run/secrets:ro
+  provisioner:
+    <<: *worker
+    user: "11004:11010"
+    group_add: ["11011"]
+    profiles: [standalone]
+    depends_on: {broker: {condition: service_healthy}}
+    network_mode: none
+    command: [python, -m, app.provisioning]
+    environment:
+      MANAGEMENT_MODE: ${MANAGEMENT_MODE:-standalone}
+      WEB_READ_ONLY: ${WEB_READ_ONLY:-false}
+      DATA_FILE_MODE: "640"
+    volumes:
+      - ./policy:/policy
+      - ./secrets/egress:/run/secrets
+      - ./account-ipc:/account-ipc
+      - ./runtime:/runtime:ro
+    healthcheck:
+      test: [CMD, python, -c, "from pathlib import Path; assert Path('/account-ipc/accounts.sock').is_socket()"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
   web:
     <<: *worker
-    image: v4z00-mailrelay-web:0.2.0
+    image: v4z00-mailrelay-web:0.2.2
     build: {context: ., target: web}
     user: "11001:11011"
     group_add: ["11010"]
@@ -96,6 +121,7 @@ services:
     networks: [management]
     environment:
       MANAGEMENT_MODE: ${MANAGEMENT_MODE:-standalone}
+      WEB_READ_ONLY: ${WEB_READ_ONLY:-false}
       DATA_FILE_MODE: "640"
       WEB_READ_ONLY: ${WEB_READ_ONLY:-false}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:8080}
@@ -104,6 +130,7 @@ services:
       - ./data:/data
       - ./runtime:/runtime:ro
       - ./ipc:/ipc:ro
+      - ./account-ipc:/account-ipc:ro
       - ./status:/status:ro
       - ./managed:/managed:ro
     ports: ["${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"]

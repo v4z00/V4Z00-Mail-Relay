@@ -1,4 +1,5 @@
 """Narrow local activation protocol; no shell, paths, Ansible or secret reads."""
+import fcntl
 import json
 import os
 import re
@@ -6,7 +7,7 @@ import socket
 import stat
 import struct
 from pathlib import Path
-from .bindings import read_bindings
+from .bindings import PolicyResolver
 from .config import parse, dump, revision
 from .store import atomic_write
 
@@ -60,11 +61,13 @@ def main():
     mode = os.environ.get('MANAGEMENT_MODE', 'standalone')
     if mode not in ('standalone', 'ansible'):
         raise SystemExit('Invalid management mode')
-    bindings = read_bindings()
+    bindings = PolicyResolver(allow_versions=mode == 'standalone')
     active = Path('/runtime/active.yml')
     # Operator bootstrap is never supplied by the UI. Fail closed on invalid policy.
     if mode == 'ansible' or not active.exists():
         atomic_write(active, dump(bindings.check(parse(Path('/managed/active.yml').read_text()))))
+    activation_lock = active.parent / 'activation.lock'
+    activation_lock.touch(mode=0o640, exist_ok=True)
     path = Path('/ipc/activate.sock')
     path.unlink(missing_ok=True)
     with socket.socket(socket.AF_UNIX) as server:
@@ -87,7 +90,10 @@ def main():
                         raw.extend(chunk)
                     if len(raw) > MAX_REQUEST:
                         raise ValueError('Oversized request')
-                    result = activate(json.loads(raw), '/drafts/config/draft.yml', active, bindings, mode)
+                    write_mode = mode if os.environ.get('WEB_READ_ONLY', 'false').lower() == 'false' else 'read_only'
+                    with activation_lock.open('rb') as lock:
+                        fcntl.flock(lock, fcntl.LOCK_EX)
+                        result = activate(json.loads(raw), '/drafts/config/draft.yml', active, bindings, write_mode)
                     # Audit only safe facts, independently of the UI attribution.
                     print(json.dumps({'event': 'activated', 'peer_uid': uid, 'revision': result['revision']}), flush=True)
                 except Exception:

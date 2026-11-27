@@ -30,6 +30,7 @@ app/broker.py
 app/bundle.py
 app/cli.py
 app/config.py
+app/provisioning.py
 app/smtp.py
 app/static/app.js
 app/static/i18n.js
@@ -72,6 +73,7 @@ tests/test_controller_addon.py
 tests/test_language_contract.py
 tests/test_oauth_sync.py
 tests/test_packaging.py
+tests/test_provisioning.py
 tests/test_smtp.py
 tools/bootstrap.py
 tools/docker_boundary_check.py

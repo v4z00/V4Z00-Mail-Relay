@@ -280,9 +280,9 @@ def main():
         controller = Controller(handler, hostname="0.0.0.0", port=587,
                                 tls_context=context, require_starttls=True, **kwargs)
     else:
-        from .bindings import read_bindings
+        from .bindings import PolicyResolver
         handler = Egress(configuration)
-        handler.bindings = read_bindings()
+        handler.bindings = PolicyResolver(allow_versions=os.environ.get("MANAGEMENT_MODE", "standalone") == "standalone")
         handler.bindings.check(configuration.get())
         controller = Controller(handler, hostname="127.0.0.1", port=2526, **kwargs)
     controller.start()

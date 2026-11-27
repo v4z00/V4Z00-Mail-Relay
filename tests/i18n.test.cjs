@@ -172,3 +172,42 @@ test("a language switch preserves unsaved YAML, revisions and activation lock", 
   assert.equal(ids.get("page-title").textContent, "YAML configuration");
   assert.equal(findEditor(ids.get("content")).value, "unsaved: operator-data");
 });
+
+test("standalone credential input is blank, sent once and cleared without entering config or storage", async () => {
+  const {context, ids, preferences} = await harness();
+  vm.runInContext(read("setup.js"), context);
+  vm.runInContext(read("app.js"), context);
+  await vm.runInContext("i18n.ready.then(enter)", context);
+  vm.runInContext("state.accountEditingAvailable=true", context);
+  const originalFetch=context.fetch;
+  let writes=0;
+  const canary="synthetic-browser-once-only-secret";
+  context.fetch=async (url, options={})=>{
+    if(url==="/api/accounts/smtp")return {ok:true,json:async()=>({account:{networks:["127.0.0.1/32"],senders:["host@example.org"],recipients:[]}})};
+    if(url==="/api/accounts"){
+      const body=JSON.parse(options.body);assert.equal(body.secret,canary);writes++;
+      assert.equal(Object.hasOwn(body.profile,"secret_file"),false);
+      return {ok:true,json:async()=>({ok:true,account:{profile:{...body.profile,secret_file:"/run/secrets/gui_smtp_test",binding_version:"a".repeat(32)}}})};
+    }
+    if(url==="/api/validate"){
+      const body=JSON.parse(options.body);assert.ok(!options.body.includes(canary));
+      return {ok:true,json:async()=>({config:body.config,yaml:"normalised non-secret YAML"})};
+    }
+    return originalFetch(url,options);
+  };
+  await vm.runInContext("editProfile(0)", context);
+  const inputs=ids.get("fields").children.flatMap(node=>node.children).filter(node=>node.name);
+  const input=name=>inputs.find(node=>node.name===name);
+  assert.equal(input("replacement").value,"");
+  assert.equal(input("replacement").type,"password");
+  input("replacement").value=canary;
+  input("username").value="account@example.org";
+  await ids.get("edit-form").onsubmit({preventDefault(){}});
+  assert.equal(writes,1);
+  assert.equal(input("replacement").value,"");
+  assert.equal(input("credential_file").value,"");
+  assert.ok(!vm.runInContext("JSON.stringify(state)",context).includes(canary));
+  assert.ok(!JSON.stringify([...preferences]).includes(canary));
+  assert.equal(vm.runInContext("state.dirty",context),true);
+  assert.equal(ids.get("dialog").open,false);
+});

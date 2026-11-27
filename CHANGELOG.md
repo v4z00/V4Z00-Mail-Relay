@@ -1,5 +1,18 @@
 # Changelog / Änderungsverlauf
 
+## s0.2.2 — 2026-11-27 — Work in Progress
+
+English: The optional standalone provisioner accepts a new credential once.
+Saved values stay in native files, with no API readback. Activate the draft to
+switch credentials. Existing standalone stacks need the updated directory
+permissions and the `standalone` Compose profile. Ansible mode stays read-only.
+
+Deutsch: Der optionale Standalone-Dienst nimmt neue Zugangsdaten einmalig an.
+Gespeicherte Werte bleiben in nativen Dateien und sind per API nicht lesbar.
+Der Wechsel erfolgt beim Aktivieren des Entwurfs. Bestehende Standalone-Stacks
+benötigen die neuen Verzeichnisrechte und das Compose-Profil `standalone`.
+Die Ansible-Oberfläche bleibt schreibgeschützt.
+
 ## 0.2.1 — 2026-11-27 — Work in Progress
 
 English: Exclude secrets and runtime data from the Keepalived build context too.

@@ -11,7 +11,9 @@ def test_no_plaintext_secret_environment_or_web_secret_mount():
         assert "SMTP_PASSWORD" not in service.get("environment",{})
     volumes=data["services"]["web"].get("volumes",[])
     assert not any("secrets" in str(mount) for mount in volumes)
-    assert 'type:"password"' not in Path("app/static/app.js").read_text()
+    assert 'type:"password"' in Path("app/static/app.js").read_text()
+    assert "profile.password" not in Path("app/static/app.js").read_text()
+    assert 'profiles: [standalone]' in Path("compose.yml").read_text()
     assert "secret_value" not in Path("app/static/app.js").read_text()
 
 

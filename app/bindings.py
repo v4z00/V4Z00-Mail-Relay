@@ -1,15 +1,27 @@
 """Operator-owned authority. UI drafts cannot expand its delivery permissions."""
+import hashlib
 import ipaddress
+import json
 from pathlib import Path
-from pydantic import Field
-from .config import Model, Profile, Config, load_document
+from pydantic import Field, field_validator
+from .config import Model, Profile, Config, Host, mailbox, load_document
 
 
 class Account(Model):
     profile: Profile
-    networks: list[str] = Field(min_length=1)
-    senders: list[str] = Field(min_length=1)
-    recipients: list[str] = Field(default_factory=list)
+    networks: list[str] = Field(min_length=1,max_length=32)
+    senders: list[str] = Field(min_length=1,max_length=1000)
+    recipients: list[str] = Field(default_factory=list,max_length=1000)
+
+    @field_validator('networks')
+    @classmethod
+    def networks_valid(cls, values):
+        return Host.validate_networks(values)
+
+    @field_validator('senders','recipients')
+    @classmethod
+    def addresses_valid(cls, values):
+        return [mailbox(value) for value in values]
 
 
 class Bindings(Model):
@@ -44,3 +56,43 @@ class Bindings(Model):
 
 def read_bindings(path='/policy/accounts.yml'):
     return Bindings.model_validate(load_document(Path(path).read_text()))
+
+
+def profile_digest(profile):
+    return hashlib.sha256(json.dumps(profile.model_dump(),sort_keys=True,separators=(',',':')).encode()).hexdigest()
+
+
+def resolve_account(profile, path=Path('/policy/accounts.yml'), allow_versions=True):
+    path=Path(path)
+    digest=profile_digest(profile)
+    if allow_versions:
+        if (path.parent / 'retired-accounts' / (digest + '.txt')).exists():
+            raise ValueError('Account version retired')
+        if (path.parent / 'retired-credentials' / Path(profile.secret_file).name).is_file():
+            raise ValueError('Credential retired')
+    version=path.parent/'account-versions'/profile.id/(digest+'.yml')
+    if allow_versions and version.exists():
+        if any(p.is_symlink() for p in (version,version.parent,version.parent.parent)) or version.stat().st_size>131072:
+            raise ValueError('Invalid account version')
+        account=Account.model_validate(load_document(version.read_text()))
+        if account.profile != profile:
+            raise ValueError('Account binding mismatch')
+        return account
+    for account in read_bindings(path).accounts:
+        if account.profile == profile:
+            return account
+    raise ValueError('Account binding mismatch')
+
+
+class PolicyResolver:
+    def __init__(self, path=Path('/policy/accounts.yml'), allow_versions=True):
+        self.path=Path(path)
+        self.allow_versions=allow_versions
+
+    def check(self, config):
+        accounts=[resolve_account(p,self.path,self.allow_versions) for p in config.profiles]
+        return Bindings(accounts=accounts).check(config)
+
+    def delivery(self, profile, sender, recipient):
+        account=resolve_account(profile,self.path,self.allow_versions)
+        Bindings(accounts=[account]).delivery(profile,sender,recipient)

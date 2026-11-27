@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .audit import Audit
 from .config import Config, dump, parse
+from .provisioning import AccountUpdate, Rejected
 from .store import Store, Conflict
 
 
@@ -45,6 +46,8 @@ def create_app(root=None, origin=None):
 
     @app.middleware("http")
     async def security(request: Request, next_handler):
+        if readonly and request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD"):
+            return failure("read_only", 423)
         if request.method not in ("GET", "HEAD"):
             if request.headers.get("origin") != origin or request.headers.get("content-type", "").split(";")[0] != "application/json":
                 return failure("origin_forbidden", 403)
@@ -124,6 +127,7 @@ def create_app(root=None, origin=None):
         return {"draft": draft, "active_revision": active["revision"],
                 "config": parse(draft["yaml"]).model_dump() if draft["yaml"] else None,
                 "activation_available": Path("/ipc/activate.sock").exists() and not readonly,
+                "account_editing_available": Path("/account-ipc/accounts.sock").exists() and not readonly,
                 "management": management, "read_only": readonly,
                 "source_type": "ansible" if management == "ansible" else "replica" if replica else "standalone",
                 "source": "Ansible" if management == "ansible" else "Replica (nur lesend)" if replica else "Lokale YAML / Webverwaltung"}
@@ -169,6 +173,57 @@ def create_app(root=None, origin=None):
             return failure("activation_blocked", 503)
         audit.record(request.state.actor, "config.activate", result["revision"])
         return result
+
+    @app.get("/api/accounts/{account_id}")
+    def account_metadata(account_id: str):
+        from .provisioning import client as provision
+        data = config()["config"]
+        profile = next((p for p in (data or {}).get("profiles", []) if p["id"] == account_id), None)
+        if not profile:
+            return failure("not_found", 404)
+        if management == "ansible" or not Path("/account-ipc/accounts.sock").exists():
+            # The active YAML is safe to read, but no secret path is opened here.
+            return {"ok": True, "account": {"profile": profile, "networks": [], "senders": [], "recipients": []},
+                    "credential_configured": bool(profile["secret_file"]), "read_only": True}
+        try:
+            from .bindings import Account
+            result = provision({"job": "account-metadata", "profile": profile})
+            return {"ok": True, "account": Account.model_validate(result["account"]).model_dump(),
+                    "credential_configured": bool(result.get("credential_configured"))}
+        except (Rejected, OSError, ValueError):
+            return failure("storage_unavailable", 503)
+
+    @app.post("/api/accounts")
+    def set_account(request: Request, body: dict):
+        # A credential is accepted only for this write; it is never added to the
+        # UI store, history, audit or returned model. The worker owns native files.
+        from .provisioning import client as provision
+        if set(body) != {"profile", "networks", "senders", "recipients", "secret"}:
+            raise ValueError("Invalid account request")
+        if parsed_origin.scheme != "https" and parsed_origin.hostname not in ("localhost", "127.0.0.1", "::1"):
+            return failure("credential_transport_required", 403)
+        current = config()
+        data = current["config"]
+        if not data:
+            raise ValueError("Initialize configuration first")
+        if not isinstance(body["profile"], dict):
+            raise ValueError("Invalid account metadata")
+        previous = next((p for p in data["profiles"] if p["id"] == body["profile"].get("id")), None)
+        operation = AccountUpdate.model_validate({**body,"job":"set-account","previous":previous})
+        payload = operation.model_dump(exclude={"secret"})
+        payload["secret"] = operation.secret.get_secret_value() if operation.secret else None
+        try:
+            result = provision(payload)
+        except Rejected as exc:
+            return failure(exc.code, 400 if exc.code != "read_only" else 423)
+        except (OSError, ValueError):
+            return failure("storage_unavailable", 503)
+        # Only safe account metadata is recorded or sent back. Saving/activation
+        # still uses the ordinary revision/CAS flow; old live bindings remain valid.
+        audit.record(request.state.actor, "account.provision", result["account"]["profile"]["id"])
+        from .bindings import Account
+        return {"ok": True, "account": Account.model_validate(result["account"]).model_dump(),
+                "credential_configured": bool(result.get("credential_configured"))}
 
     @app.get("/api/history")
     def history():

@@ -106,7 +106,8 @@
         - {path: ipc, uid: 11002, gid: 11011}
         - {path: status, uid: 11003, gid: 11011}
         - {path: managed, uid: 0, gid: 11010}
-        - {path: policy, uid: 0, gid: 11010}
+        - {path: policy, uid: "{{ 11004 if mailrelay_management_mode == 'standalone' else 0 }}", gid: 11010}
+        - {path: account-ipc, uid: 11004, gid: 11011}
         - {path: secrets, uid: 0, gid: 0, mode: '0711'}
         - {path: secrets/egress, uid: 11004, gid: 11010, mode: '0700'}
 
@@ -173,7 +174,8 @@
         mailrelay_compose_argv: >-
           {{ ['docker', 'compose', '-f', 'compose.yml', '-f', 'compose.hostdata.yml']
              + (['-f', 'compose.macvlan.yml'] if mailrelay_ha_enabled else [])
-             + (['--profile', 'web'] if mailrelay_web_enabled else []) }}
+             + (['--profile', 'web'] if mailrelay_web_enabled else [])
+             + (['--profile', 'standalone'] if mailrelay_web_enabled and not mailrelay_web_read_only and mailrelay_management_mode == 'standalone' else []) }}
 
     - name: Validate rendered Compose without displaying configuration
       ansible.builtin.command:
@@ -239,6 +241,13 @@
       register: mailrelay_web_stop
       changed_when: "'Stopped' in mailrelay_web_stop.stderr"
       when: not ansible_check_mode and not mailrelay_web_enabled
+
+    - name: Stop credential provisioner when not explicitly allowed
+      ansible.builtin.command:
+        argv: "{{ mailrelay_compose_argv + ['--profile', 'standalone', 'stop', 'provisioner'] }}"
+        chdir: "{{ mailrelay_root }}"
+      changed_when: false
+      when: not ansible_check_mode and (not mailrelay_web_enabled or mailrelay_web_read_only or mailrelay_management_mode == 'ansible')
 
     - name: Report verified project container state
       ansible.builtin.command:

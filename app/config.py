@@ -27,6 +27,7 @@ class Profile(Model):
     security: Literal["starttls", "tls"] = "starttls"
     username: str = ""
     secret_file: str = ""
+    binding_version: str = Field(default="", pattern=r"^(?:[0-9a-f]{32})?$")
     certificate_thumbprint: str = ""
     tenant_id: str = ""
     client_id: str = ""
