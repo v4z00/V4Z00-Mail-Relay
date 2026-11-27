@@ -27,7 +27,7 @@ playbook paths, shell parameters or credentials.
     "bin/control.d/mail-relay.json": "54234fd71de9d334ca484c86769056892c50e238502f42a62148981a688d0b50",
     "bin/control.d/mail-relay.sh": "4e6d2ba460e2f4382b812e97b4f68cef6a7689cb6c377ecb9c470474bb9578c9",
     "playbooks/services/mailrelay/ansible/deploy.yml": "98fc60c6586d5455dc7bccedd00fe49eff4218c6339e3525bb29af6bf6905376",
-    "playbooks/services/mailrelay/compose.yml": "861d221e18eaa478b2363685d07dd5586201349b499d55c053a01d0e10c62a47"
+    "playbooks/services/mailrelay/compose.yml": "1fef623f97ce1e45d32b9862e6148a488dfe15740ba259776ab2a855d4b7f18a"
   },
   "i18n": {
     "en": {

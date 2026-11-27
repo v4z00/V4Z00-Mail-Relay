@@ -123,7 +123,6 @@ services:
       MANAGEMENT_MODE: ${MANAGEMENT_MODE:-standalone}
       WEB_READ_ONLY: ${WEB_READ_ONLY:-false}
       DATA_FILE_MODE: "640"
-      WEB_READ_ONLY: ${WEB_READ_ONLY:-false}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:8080}
       TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
     volumes:

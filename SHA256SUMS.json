@@ -186,7 +186,7 @@
     },
     "compose.yml": {
       "mode": "0644",
-      "sha256": "861d221e18eaa478b2363685d07dd5586201349b499d55c053a01d0e10c62a47"
+      "sha256": "1fef623f97ce1e45d32b9862e6148a488dfe15740ba259776ab2a855d4b7f18a"
     },
     "controller-addon.json": {
       "mode": "0644",
@@ -242,7 +242,7 @@
     },
     "integration/mail-relay.md": {
       "mode": "0644",
-      "sha256": "19fc34151bfbb94e01d40a5a4260affb23823e1c4564105a68b8725207bcf1d0"
+      "sha256": "0878392584fdeb3437fac87ebf9cb97005f109fc6708c01f7da5e2f5dd372b1d"
     },
     "integration/mail-relay.sh": {
       "mode": "0755",
@@ -298,7 +298,7 @@
     },
     "tests/test_packaging.py": {
       "mode": "0644",
-      "sha256": "f543bad761e21476a748e693d8c6b6c6891249272460cae0a737805d22bbdb55"
+      "sha256": "bdc8796ca063863b96506ca418cb1fdd2a74a93211b32cb2fe204284ef635483"
     },
     "tests/test_provisioning.py": {
       "mode": "0644",
