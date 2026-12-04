@@ -6,31 +6,32 @@
   become: true
   vars:
     pilot_compose: [docker, compose, -p, v4z00-mailrelay-pilot-isolated]
+    pilot_root: "{{ mailrelay_server_root | default(mailrelay_root) }}"
   pre_tasks:
     - name: Require explicit isolated scope
       ansible.builtin.assert:
         that:
           - ansible_limit is defined and ansible_limit | length > 0
-          - mailrelay_root is match('^/(srv|opt)/v4z00-mailrelay-pilot-[A-Za-z0-9_-]+$')
+          - pilot_root is match('^/(srv|opt)/v4z00-mailrelay-pilot-[A-Za-z0-9_-]+$')
           - mailrelay_pilot_recipient is defined
           - not (mailrelay_send_test | default(false) | bool) or mailrelay_send_on is defined
   tasks:
     - name: Install non-secret boundary check
       ansible.builtin.copy:
         src: ../tools/docker_boundary_check.py
-        dest: "{{ mailrelay_root }}/tools/docker_boundary_check.py"
+        dest: "{{ pilot_root }}/tools/docker_boundary_check.py"
         owner: root
         group: root
         mode: '0644'
     - name: Check actual web identity and mount boundaries
       ansible.builtin.shell:
         cmd: docker compose -p v4z00-mailrelay-pilot-isolated exec -T web python - < tools/docker_boundary_check.py
-        chdir: "{{ mailrelay_root }}"
+        chdir: "{{ pilot_root }}"
       changed_when: false
     - name: Verify upstream TLS and authentication without sending mail
       ansible.builtin.command:
         argv: "{{ pilot_compose + ['exec', '-T', 'egress', 'python', '-m', 'tools.smtp_preflight'] }}"
-        chdir: "{{ mailrelay_root }}"
+        chdir: "{{ pilot_root }}"
       changed_when: false
     - name: Verify local web endpoint
       ansible.builtin.uri:
@@ -50,27 +51,30 @@
         - name: Temporarily hold outbound delivery
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['stop', 'egress'] }}"
-            chdir: "{{ mailrelay_root }}"
+            chdir: "{{ pilot_root }}"
           changed_when: true
         - name: Enqueue exactly one authorized message with durable once marker
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['exec', '-T', 'relay', 'python', '-c', lookup('file', '../tools/pilot_message.py')] }}"
-            stdin: "{{ {'recipient': mailrelay_pilot_recipient, 'message_id': '<v4z00-pilot-' ~ now(utc=true, fmt='%Y%m%dT%H%M%SZ') ~ '@relay.pilot.invalid>'} | to_json }}"
-            chdir: "{{ mailrelay_root }}"
+            stdin: >-
+              {{ {'recipient': mailrelay_pilot_recipient,
+                  'message_id': '<v4z00-pilot-' ~ now(utc=true, fmt='%Y%m%dT%H%M%SZ') ~ '@relay.pilot.invalid>'} | to_json }}
+            chdir: "{{ pilot_root }}"
           changed_when: true
           no_log: true
         - name: Restart only the local queue while egress remains stopped
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['restart', 'queue'] }}"
-            chdir: "{{ mailrelay_root }}"
+            chdir: "{{ pilot_root }}"
           changed_when: true
         - name: Prove the queued message survived restart (count only)
           ansible.builtin.shell:
-            executable: /bin/bash
             cmd: |
               set -o pipefail
-              docker compose -p v4z00-mailrelay-pilot-isolated exec -T queue postqueue -j | python3 -c 'import sys; n=len(sys.stdin.read().splitlines()); print("persistent_queue_count="+str(n)); assert n == 1'
-            chdir: "{{ mailrelay_root }}"
+              docker compose -p v4z00-mailrelay-pilot-isolated exec -T queue postqueue -j |
+                python3 -c 'import sys; n=len(sys.stdin.read().splitlines()); print("persistent_queue_count="+str(n)); assert n == 1'
+            chdir: "{{ pilot_root }}"
+            executable: /bin/bash
           register: pilot_queue
           retries: 5
           delay: 2
@@ -80,14 +84,15 @@
         - name: Restore only this pilot's outbound worker
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['start', 'egress'] }}"
-            chdir: "{{ mailrelay_root }}"
+            chdir: "{{ pilot_root }}"
           changed_when: true
           when: pilot_once is defined and not pilot_once.stat.exists
     - name: Wait for restored outbound listener before flushing
       ansible.builtin.command:
         argv: >-
-          {{ pilot_compose + ['exec', '-T', 'relay', 'python', '-c', 'import smtplib; s=smtplib.SMTP("127.0.0.1",2526,timeout=2); assert s.noop()[0]==250; s.quit()'] }}
-        chdir: "{{ mailrelay_root }}"
+          {{ pilot_compose + ['exec', '-T', 'relay', 'python', '-c',
+             'import smtplib; s=smtplib.SMTP("127.0.0.1",2526,timeout=2); assert s.noop()[0]==250; s.quit()'] }}
+        chdir: "{{ pilot_root }}"
       register: pilot_listener
       retries: 10
       delay: 1
@@ -97,6 +102,6 @@
     - name: Flush existing queue once after releasing egress (no new submission)
       ansible.builtin.command:
         argv: "{{ pilot_compose + ['exec', '-T', 'queue', 'postqueue', '-f'] }}"
-        chdir: "{{ mailrelay_root }}"
+        chdir: "{{ pilot_root }}"
       changed_when: true
       when: mailrelay_send_test | default(false) | bool and inventory_hostname == mailrelay_send_on

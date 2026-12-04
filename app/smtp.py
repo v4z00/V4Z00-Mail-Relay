@@ -250,7 +250,7 @@ class Readiness:
                 result = subprocess.run(["postqueue", "-j"], capture_output=True, text=True, timeout=3, check=True)
                 status["queue_count"] = len(result.stdout.splitlines())
             except Exception:
-                pass
+                log.debug("Could not count queued messages")
             try:
                 atomic_write(Path(os.environ.get("MAILRELAY_STATUS", "/status")) / "node.json", json.dumps(status))
             except OSError:

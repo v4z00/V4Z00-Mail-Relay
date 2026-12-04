@@ -65,6 +65,7 @@ integration/mail-relay.md
 integration/mail-relay.sh
 requirements-dev.txt
 requirements.txt
+ruff.toml
 tests/conftest.py
 tests/i18n.test.cjs
 tests/test_api.py

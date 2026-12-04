@@ -35,7 +35,7 @@
       no_log: true
     - name: Prepare protected native credential files
       ansible.builtin.file:
-        path: "{{ mailrelay_root }}/{{ item.path }}"
+        path: "{{ mailrelay_server_root }}/{{ item.path }}"
         state: directory
         owner: "{{ item.uid }}"
         group: "{{ item.gid }}"
@@ -47,7 +47,7 @@
     - name: Provision existing password only to outbound worker
       ansible.builtin.copy:
         content: "{{ postfix_relay_password }}"
-        dest: "{{ mailrelay_root }}/secrets/egress/legacy_password"
+        dest: "{{ mailrelay_server_root }}/secrets/egress/legacy_password"
         owner: '11004'
         group: '11010'
         mode: '0600'
@@ -55,17 +55,21 @@
       diff: false
     - name: Generate short-lived pilot TLS certificate without printing private material
       ansible.builtin.command:
-        argv: [openssl, req, -x509, -newkey, 'rsa:2048', -nodes, -days, '2', -subj, /CN=localhost, -addext, 'subjectAltName=DNS:localhost,IP:127.0.0.1', -keyout, '{{ mailrelay_root }}/secrets/smtp.key', -out, '{{ mailrelay_root }}/secrets/smtp.crt']
-        creates: "{{ mailrelay_root }}/secrets/smtp.key"
+        argv:
+          [openssl, req, -x509, -newkey, 'rsa:2048', -nodes, -days, '2', -subj, /CN=localhost,
+           -addext, 'subjectAltName=DNS:localhost,IP:127.0.0.1', -keyout, '{{ mailrelay_server_root }}/secrets/smtp.key',
+           -out, '{{ mailrelay_server_root }}/secrets/smtp.crt']
+        creates: "{{ mailrelay_server_root }}/secrets/smtp.key"
       no_log: true
     - name: Restrict pilot TLS identity to ingress UID
       ansible.builtin.file:
-        path: "{{ mailrelay_root }}/secrets/{{ item }}"
+        path: "{{ mailrelay_server_root }}/secrets/{{ item }}"
         owner: '11003'
         group: '11010'
         mode: '0600'
       loop: [smtp.key, smtp.crt]
     - name: Select fixed policy and initial YAML
+      # Use the legacy inputs so existing extra vars retain their precedence.
       ansible.builtin.set_fact:
         mailrelay_accounts:
           - profile: "{{ pilot_profile }}"

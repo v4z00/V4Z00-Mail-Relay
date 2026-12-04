@@ -18,7 +18,7 @@
 - name: Check whether postconf exists for a check-mode preview
   ansible.builtin.stat:
     path: /usr/sbin/postconf
-  register: mailrelay_postconf
+  register: mailrelay_client_postconf
 
 - name: Read current client parameters
   ansible.builtin.command:
@@ -35,7 +35,7 @@
   register: mailrelay_client_current
   changed_when: false
   check_mode: false
-  when: not ansible_check_mode or mailrelay_postconf.stat.exists
+  when: not ansible_check_mode or mailrelay_client_postconf.stat.exists
 
 - name: Initialize client change state
   ansible.builtin.set_fact:
