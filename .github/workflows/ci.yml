@@ -30,7 +30,6 @@ jobs:
         shell: bash
     env:
       PYTHONDONTWRITEBYTECODE: '1'
-      ANSIBLE_ROLES_PATH: ${{ github.workspace }}/roles:${{ github.workspace }}/ansible/roles
     steps:
       - name: Install system dependencies
         run: |
@@ -42,6 +41,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+
+      - name: Configure the checked-out workspace
+        run: |
+          git config --global --add safe.directory "$PWD"
+          printf "ANSIBLE_ROLES_PATH=%s\n" "$PWD/roles:$PWD/ansible/roles" >> "$GITHUB_ENV"
 
       - name: Install Python tools
         run: |
