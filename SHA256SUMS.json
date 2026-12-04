@@ -2,7 +2,7 @@
   "files": {
     ".ansible-lint": {
       "mode": "0644",
-      "sha256": "caffdce8b6ae18b88bf6084454adb3042bcad16452abf534c5ffec27df4ea612"
+      "sha256": "5929262cea2276c18d02b38a4db271f93dc771563e8bc526b7624cc161e0bc6b"
     },
     ".githooks/pre-commit": {
       "mode": "0755",
@@ -74,7 +74,7 @@
     },
     "ansible/pilot-test.yml": {
       "mode": "0644",
-      "sha256": "3a647e9059c2ee3f11e2b232788aba99b119c9746c89d023f5f775db3a9c5737"
+      "sha256": "c1b8949a74c7025a6a99a457a1bfb4bf072f7d288be34e700ed66f774f059b8e"
     },
     "ansible/pilot.yml": {
       "mode": "0644",
