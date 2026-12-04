@@ -1,5 +1,11 @@
 # Changelog / Änderungsverlauf
 
+## s0.2.2 – 2026-12-04 – Continuous integration
+
+CI tests Ubuntu and Debian 12/13 and builds both Docker images. No migration
+is required. / CI prüft Ubuntu und Debian 12/13 und baut beide Docker-Images.
+Eine Migration ist nicht nötig.
+
 ## 0.2.2 — 2026-11-27 — Work in Progress
 
 Pilot / Pilotbetrieb: Keepalived VIP moved to the standby after ingress pause.
