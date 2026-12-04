@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [staging, main]
+  pull_request:
+    branches: [staging, main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: \${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container: \${{ matrix.container }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu
+            container: ''
+          - name: Debian 12
+            container: debian:12
+          - name: Debian 13
+            container: debian:13
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      ANSIBLE_ROLES_PATH: \${{ github.workspace }}/roles:\${{ github.workspace }}/ansible/roles
+    steps:
+      - name: Install system dependencies
+        run: |
+          apt_command=(apt-get)
+          if (( EUID != 0 )); then apt_command=(sudo apt-get); fi
+          "${apt_command[@]}" update
+          "${apt_command[@]}" install -y --no-install-recommends ca-certificates git python3-venv openssl
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Python tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ci-venv"
+          echo "$RUNNER_TEMP/ci-venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/ci-venv/bin/python" -m pip install \
+            ansible-core==2.19.15 ansible-lint==25.9.2 ruff==0.17.6 \
+            shellcheck-py==0.11.0.1 -r requirements-dev.txt
+
+      - name: Verify SHA-256 manifest
+        run: python3 .githooks/staging_manifest.py verify HEAD
+
+      - name: ShellCheck
+        run: |
+          python3 - <<'PYTHON'
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+
+          scripts, fragments = [], []
+          tracked = subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
+          for entry in filter(None, tracked):
+              path = Path(os.fsdecode(entry))
+              with path.open("rb") as handle:
+                  first_line = handle.readline(1024)
+              if re.match(rb"^#![^\r\n]*[ /](?:sh|bash|dash|ksh)(?:\s|$)", first_line):
+                  scripts.append(str(path))
+              elif path.suffix in {".sh", ".bash", ".command", ".dash", ".ksh"}:
+                  fragments.append(str(path))
+          if scripts:
+              subprocess.run(["shellcheck", "-S", "warning", "--", *scripts], check=True)
+          if fragments:
+              subprocess.run(["shellcheck", "-S", "warning", "--shell=bash", "--", *fragments], check=True)
+          PYTHON
+
+      - name: Ruff
+        run: ruff check --isolated --select F,E9 .
+
+      - name: pytest
+        run: python3 -m pytest -ra
+
+      - name: ansible-lint production profile
+        run: ansible-lint --offline --profile production ansible
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: docker build --file Dockerfile --tag mailrelay:ci .
+      - run: docker build --file docker/keepalived.Dockerfile --tag mailrelay-keepalived:ci .

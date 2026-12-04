@@ -1,16 +1,24 @@
 {
   "files": {
+    ".ansible-lint": {
+      "mode": "0644",
+      "sha256": "5929262cea2276c18d02b38a4db271f93dc771563e8bc526b7624cc161e0bc6b"
+    },
     ".githooks/pre-commit": {
       "mode": "0755",
       "sha256": "c64bf61e15b98c8be3bf45a5181de33ee93a187261cc3fe0660be3fea065166d"
     },
     ".githooks/pre-push": {
       "mode": "0755",
-      "sha256": "2000e5e1effcc28e62b264ac986108d8d5dc1ca73e81a0676827b007e1fd0bf6"
+      "sha256": "95784d1bd7f90bc71098227a9870293cd3af5811acb1df85c7342d201314ef29"
     },
     ".githooks/staging_manifest.py": {
       "mode": "0644",
       "sha256": "e6b99eb115ac49731f1740ba6586014c9df241cae2bdaece4d0fa9ab5302fd08"
+    },
+    ".github/workflows/ci.yml": {
+      "mode": "0644",
+      "sha256": "45e24968cb2921eac9c551fa5855698c4035b83a229cebd6d43de01998209939"
     },
     ".gitignore": {
       "mode": "0644",
@@ -22,7 +30,7 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "ee8490cc3a70046505be1a7073b3802a5ea885dcf36289d7a1f487ac03c81f09"
+      "sha256": "366464f865baa1f451931045e93f30e1f64376b4a37bc9d994a91d042fd50178"
     },
     "Dockerfile": {
       "mode": "0644",
@@ -34,15 +42,19 @@
     },
     "PUBLIC_FILES.txt": {
       "mode": "0644",
-      "sha256": "7f2c8b5ce33f06730fe8178b0201999e1d5888302255d9bd1219e49190f3c40b"
+      "sha256": "aad36bfe33fbbf813c4538c58d4aa1aae311ad19bad9060cefd19df0b4773db6"
     },
     "README.de.md": {
       "mode": "0644",
-      "sha256": "fcef1c11ff9b203e88a49a75d74862fdbf94ea2e8fd281d981062655d719d0d5"
+      "sha256": "7ce47386647703ed39c9d94be0a55e21c81ce7bd00645b0cb2a6c79f74a1773e"
     },
     "README.md": {
       "mode": "0644",
-      "sha256": "452ee668de42031657a49c86d5589d5e412e1a95c5186bbef186c900bda6e594"
+      "sha256": "f09fc57f21241b39019549b46763bb90f722b83a8cdbe21453d507a90f87f4e1"
+    },
+    "SECURITY.md": {
+      "mode": "0644",
+      "sha256": "9672c06b2d568a8fc2574fb9316a6a84fa8d8acf3d5f6032154220799faa5a90"
     },
     "VERSION.txt": {
       "mode": "0644",
@@ -62,7 +74,7 @@
     },
     "ansible/pilot-test.yml": {
       "mode": "0644",
-      "sha256": "3a647e9059c2ee3f11e2b232788aba99b119c9746c89d023f5f775db3a9c5737"
+      "sha256": "c1b8949a74c7025a6a99a457a1bfb4bf072f7d288be34e700ed66f774f059b8e"
     },
     "ansible/pilot.yml": {
       "mode": "0644",
@@ -122,7 +134,7 @@
     },
     "app/cli.py": {
       "mode": "0644",
-      "sha256": "dd03db83f52a33b73325dec54468635d3dff1bf438b75a37ba7ca87c22bdf944"
+      "sha256": "99f858bd0e5a93efb148682daf08b55a173b9089c900da6d6ef57bcba5d484f3"
     },
     "app/config.py": {
       "mode": "0644",
@@ -266,7 +278,7 @@
     },
     "tests/test_api.py": {
       "mode": "0644",
-      "sha256": "e0d203d1e282df2642025eca5f56cae2acdc2667a546d2e3109bc739dec38fb6"
+      "sha256": "f0f9c45fc40a3bb718fcd50442fd45c84f015fb6ede1fb4a5c2038cf188dce29"
     },
     "tests/test_assume_breach.py": {
       "mode": "0644",
@@ -274,11 +286,11 @@
     },
     "tests/test_broker.py": {
       "mode": "0644",
-      "sha256": "00882659fc87f7d3fd39d5b25adeb8b2033fbf6575b9937cf314aa617ec7d911"
+      "sha256": "6e4798dda2d030fa88571b06f449f8ad133051b1e4e240c359845671cd52fb6c"
     },
     "tests/test_bundle_migration.py": {
       "mode": "0644",
-      "sha256": "f5d0a6471485901bdf5b8d5474e739481d476e913303e9c910ad8f740f5a771e"
+      "sha256": "60cc578e2150e155c5a7fcbd59688168dfdc796bbda5f91e825249fbb9ef0961"
     },
     "tests/test_config.py": {
       "mode": "0644",
@@ -294,7 +306,7 @@
     },
     "tests/test_oauth_sync.py": {
       "mode": "0644",
-      "sha256": "2cef9ea94591fd33c5403abe19b56634f6a2fda0b964584c4a5893b5cc38eef7"
+      "sha256": "77b643d3862a2c83c28001d902c675b1e44764ebab433f7f6524826239f2acfa"
     },
     "tests/test_packaging.py": {
       "mode": "0644",
@@ -318,7 +330,7 @@
     },
     "tools/migration.py": {
       "mode": "0644",
-      "sha256": "251020ae44a1ff6f3d6d26e661abb95da3858835a32d43746c22f4da0270d275"
+      "sha256": "30325b7a4cb67b44c780f161ffb565a6f703322316b369a6366074185a972380"
     },
     "tools/pilot_message.py": {
       "mode": "0644",

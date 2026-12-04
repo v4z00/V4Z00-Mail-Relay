@@ -51,19 +51,25 @@
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['stop', 'egress'] }}"
             chdir: "{{ mailrelay_root }}"
+          changed_when: true
         - name: Enqueue exactly one authorized message with durable once marker
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['exec', '-T', 'relay', 'python', '-c', lookup('file', '../tools/pilot_message.py')] }}"
             stdin: "{{ {'recipient': mailrelay_pilot_recipient, 'message_id': '<v4z00-pilot-' ~ now(utc=true, fmt='%Y%m%dT%H%M%SZ') ~ '@relay.pilot.invalid>'} | to_json }}"
             chdir: "{{ mailrelay_root }}"
+          changed_when: true
           no_log: true
         - name: Restart only the local queue while egress remains stopped
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['restart', 'queue'] }}"
             chdir: "{{ mailrelay_root }}"
+          changed_when: true
         - name: Prove the queued message survived restart (count only)
           ansible.builtin.shell:
-            cmd: docker compose -p v4z00-mailrelay-pilot-isolated exec -T queue postqueue -j | python3 -c 'import sys; n=len(sys.stdin.read().splitlines()); print("persistent_queue_count="+str(n)); assert n == 1'
+            executable: /bin/bash
+            cmd: |
+              set -o pipefail
+              docker compose -p v4z00-mailrelay-pilot-isolated exec -T queue postqueue -j | python3 -c 'import sys; n=len(sys.stdin.read().splitlines()); print("persistent_queue_count="+str(n)); assert n == 1'
             chdir: "{{ mailrelay_root }}"
           register: pilot_queue
           retries: 5
@@ -75,6 +81,7 @@
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['start', 'egress'] }}"
             chdir: "{{ mailrelay_root }}"
+          changed_when: true
           when: pilot_once is defined and not pilot_once.stat.exists
     - name: Wait for restored outbound listener before flushing
       ansible.builtin.command:
@@ -91,4 +98,5 @@
       ansible.builtin.command:
         argv: "{{ pilot_compose + ['exec', '-T', 'queue', 'postqueue', '-f'] }}"
         chdir: "{{ mailrelay_root }}"
+      changed_when: true
       when: mailrelay_send_test | default(false) | bool and inventory_hostname == mailrelay_send_on

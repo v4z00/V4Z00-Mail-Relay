@@ -1,5 +1,11 @@
 # Changelog / Änderungsverlauf
 
+## s0.2.4 – 2026-12-04 – Continuous integration
+
+CI tests Ubuntu and Debian 12/13 and builds both Docker images. No migration
+is required. / CI prüft Ubuntu und Debian 12/13 und baut beide Docker-Images.
+Eine Migration ist nicht nötig.
+
 ## 0.2.3 – SSH-signed releases
 
 Reissue the current controller add-on with an SSH-signed release tag.

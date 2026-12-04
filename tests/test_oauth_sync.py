@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.config import Profile, revision
+from app.config import Profile
 from app.smtp import Tokens, deliver
 
 

@@ -2,6 +2,8 @@
 
 # V4Z00 Mail Relay
 
+[![CI (staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml/badge.svg?branch=staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml?query=branch%3Astaging)
+
 > **WORK IN PROGRESS (WIP)** — Development preview; not a production release.
 
 Receive system notifications over TLS, map source hosts to outgoing mail accounts,
