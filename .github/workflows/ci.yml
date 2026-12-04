@@ -11,9 +11,9 @@ permissions:
 
 jobs:
   checks:
-    name: \${{ matrix.name }}
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    container: \${{ matrix.container }}
+    container: ${{ matrix.container }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -30,7 +30,7 @@ jobs:
         shell: bash
     env:
       PYTHONDONTWRITEBYTECODE: '1'
-      ANSIBLE_ROLES_PATH: \${{ github.workspace }}/roles:\${{ github.workspace }}/ansible/roles
+      ANSIBLE_ROLES_PATH: ${{ github.workspace }}/roles:${{ github.workspace }}/ansible/roles
     steps:
       - name: Install system dependencies
         run: |
