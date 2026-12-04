@@ -151,7 +151,7 @@ def load_document(text: str):
             depth -= 1
         if depth > 32 or count > 30000:
             raise ValueError("YAML-Struktur zu komplex")
-    return yaml.load(text, Loader=UniqueLoader)
+    return yaml.load(text, Loader=UniqueLoader)  # noqa: S506  # SafeLoader-Subklasse
 
 
 def parse(text: str) -> Config:

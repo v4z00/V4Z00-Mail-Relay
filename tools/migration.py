@@ -13,7 +13,6 @@ import os
 from pathlib import Path
 import re
 import secrets
-import shutil
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -147,9 +146,9 @@ def main():
         raw=sys.stdin.buffer.read(1048577)
         if len(raw)>1048576: raise ValueError("Source JSON too large")
         result=migrate(json.loads(raw),args.destination,args.relay_hostname,args.apply)
-    except (ValueError,TypeError,KeyError,OSError):
+    except (ValueError,TypeError,KeyError,OSError) as err:
         print("Migration rejected. Check resolved settings, private destination and reviewed plan hash. No legacy client was changed.",file=sys.stderr)
-        raise SystemExit(2)
+        raise SystemExit(2) from err
     print(json.dumps(result,indent=2))
 
 

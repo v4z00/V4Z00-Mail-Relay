@@ -1,5 +1,41 @@
 # Changelog / Änderungsverlauf
 
+## s0.2.4 – 2026-12-04 – Continuous integration
+
+CI tests Ubuntu and Debian 12/13 and builds both Docker images. No migration
+is required. / CI prüft Ubuntu und Debian 12/13 und baut beide Docker-Images.
+Eine Migration ist nicht nötig.
+
+## s0.2.2 – 2026-12-04 – Continuous integration
+
+CI tests Ubuntu and Debian 12/13 and builds both Docker images. No migration
+is required. / CI prüft Ubuntu und Debian 12/13 und baut beide Docker-Images.
+Eine Migration ist nicht nötig.
+
+### Inventory and pilot fixes / Inventar- und Pilotkorrekturen
+
+English. Server role inventory variables now use `mailrelay_server_`. The
+corresponding `mailrelay_` names are deprecated and still work as fallbacks.
+Use the new names for new inventory entries. Existing inventories can migrate
+gradually. The pilot queue check now propagates errors from either side of the
+pipe. Credential retirement and queue counting log generic debug messages on
+failure. Ruff checks the project's import, exception and YAML loading rules.
+
+Deutsch. Inventarvariablen der Serverrolle beginnen jetzt mit `mailrelay_server_`.
+Die entsprechenden Namen mit `mailrelay_` sind veraltet und funktionieren als
+Fallback weiter. Neue Inventareinträge sollen das neue Präfix verwenden.
+Bestehende Inventare können schrittweise umgestellt werden. Die Pilotprüfung
+meldet Fehler auf beiden Seiten der Pipe. Fehler beim Ausmustern von Zugangsdaten
+oder Zählen von Queue-Einträgen werden ohne sensible Details auf Debug-Level
+protokolliert. Ruff prüft die Projektregeln für Imports, Exceptions und YAML-Loader.
+
+The renamed inventory variables share these suffixes. / Die umbenannten
+Inventarvariablen haben diese gemeinsamen Suffixe.
+
+- `root`, `source_dir`, `management_mode`, `apply`, `configuration`, `accounts`
+- `web_enabled`, `web_read_only`, `public_origin`, `web_bind`, `web_port`, `smtp_bind`, `smtp_port`, `trusted_proxies`
+- `node_id`, `ha_enabled`, `macvlan_network`, `node_ip`, `peer_ip`, `vip`, `vrrp_id`, `vrrp_priority`
+
 ## 0.2.3 – SSH-signed releases
 
 Reissue the current controller add-on with an SSH-signed release tag.

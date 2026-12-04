@@ -23,7 +23,7 @@ def main():
         print('PASS: verified upstream TLS and authentication; no message sent')
     except Exception as exc:
         print('FAIL: upstream preflight (' + type(exc).__name__ + ')')
-        raise SystemExit(1)
+        raise SystemExit(1) from exc
 
 if __name__ == '__main__':
     main()

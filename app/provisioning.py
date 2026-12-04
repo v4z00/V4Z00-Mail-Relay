@@ -4,6 +4,7 @@ There is deliberately no credential-read operation.
 """
 import fcntl
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -18,6 +19,8 @@ import yaml
 from .config import Model, Profile
 from .bindings import Account, resolve_account, profile_digest
 from .store import atomic_write
+
+log = logging.getLogger(__name__)
 
 MAX_REQUEST = 131072
 METADATA_FIELDS = set(Profile.model_fields) - {'secret_file','binding_version'}
@@ -178,8 +181,7 @@ def retirement_loop():
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 retire_replaced(parse(Path('/runtime/active.yml').read_text()))
         except Exception:
-            # No exception payload or credential data is logged.
-            pass
+            log.debug("Could not check for replaced credentials to retire")
         time.sleep(2)
 
 

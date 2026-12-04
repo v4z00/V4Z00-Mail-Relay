@@ -1,6 +1,8 @@
+.ansible-lint
 .githooks/pre-commit
 .githooks/pre-push
 .githooks/staging_manifest.py
+.github/workflows/ci.yml
 .gitignore
 ARCHITECTURE.de.md
 CHANGELOG.md
@@ -9,6 +11,7 @@ Dockerfile.dockerignore
 PUBLIC_FILES.txt
 README.de.md
 README.md
+SECURITY.md
 VERSION.txt
 ansible/clients.yml
 ansible/deploy.yml
@@ -62,6 +65,7 @@ integration/mail-relay.md
 integration/mail-relay.sh
 requirements-dev.txt
 requirements.txt
+ruff.toml
 tests/conftest.py
 tests/i18n.test.cjs
 tests/test_api.py

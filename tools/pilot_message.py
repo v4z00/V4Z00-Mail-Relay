@@ -39,7 +39,7 @@ def main():
         print('PASS: single test message accepted by durable queue')
     except Exception as exc:
         print('UNKNOWN/FAIL: do not resend automatically (' + type(exc).__name__ + ')')
-        raise SystemExit(1)
+        raise SystemExit(1) from exc
 
 if __name__ == '__main__':
     main()

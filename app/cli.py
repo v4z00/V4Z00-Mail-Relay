@@ -1,10 +1,7 @@
 import argparse
-import os
 from pathlib import Path
 
-from .config import parse
-from .config import Config, dump
-from .store import Store
+from .config import dump, parse
 
 
 def main():

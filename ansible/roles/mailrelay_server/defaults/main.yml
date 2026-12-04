@@ -1,26 +1,27 @@
 ---
-mailrelay_root: /opt/v4z00-mailrelay
-mailrelay_source_dir: "{{ role_path }}/../../.."
-mailrelay_management_mode: standalone
-mailrelay_web_enabled: true
-mailrelay_web_read_only: false
-mailrelay_public_origin: http://127.0.0.1:18080
-mailrelay_web_bind: 127.0.0.1
-mailrelay_web_port: 18080
-mailrelay_smtp_bind: 127.0.0.1
-mailrelay_smtp_port: 1587
-mailrelay_trusted_proxies: ""
-mailrelay_node_id: "{{ inventory_hostname }}"
-mailrelay_ha_enabled: false
-mailrelay_macvlan_network: ""
-mailrelay_node_ip: ""
-mailrelay_peer_ip: ""
-mailrelay_vip: ""
-mailrelay_vrrp_id: 87
-mailrelay_vrrp_priority: 100
+# Legacy inventory names remain accepted as defaults for the prefixed inputs.
+mailrelay_server_root: "{{ mailrelay_root | default('/opt/v4z00-mailrelay') }}"
+mailrelay_server_source_dir: "{{ mailrelay_source_dir | default(role_path ~ '/../../..') }}"
+mailrelay_server_management_mode: "{{ mailrelay_management_mode | default('standalone') }}"
+mailrelay_server_web_enabled: "{{ mailrelay_web_enabled | default(true) }}"
+mailrelay_server_web_read_only: "{{ mailrelay_web_read_only | default(false) }}"
+mailrelay_server_public_origin: "{{ mailrelay_public_origin | default('http://127.0.0.1:18080') }}"
+mailrelay_server_web_bind: "{{ mailrelay_web_bind | default('127.0.0.1') }}"
+mailrelay_server_web_port: "{{ mailrelay_web_port | default(18080) }}"
+mailrelay_server_smtp_bind: "{{ mailrelay_smtp_bind | default('127.0.0.1') }}"
+mailrelay_server_smtp_port: "{{ mailrelay_smtp_port | default(1587) }}"
+mailrelay_server_trusted_proxies: "{{ mailrelay_trusted_proxies | default('') }}"
+mailrelay_server_node_id: "{{ mailrelay_node_id | default(inventory_hostname) }}"
+mailrelay_server_ha_enabled: "{{ mailrelay_ha_enabled | default(false) }}"
+mailrelay_server_macvlan_network: "{{ mailrelay_macvlan_network | default('') }}"
+mailrelay_server_node_ip: "{{ mailrelay_node_ip | default('') }}"
+mailrelay_server_peer_ip: "{{ mailrelay_peer_ip | default('') }}"
+mailrelay_server_vip: "{{ mailrelay_vip | default('') }}"
+mailrelay_server_vrrp_id: "{{ mailrelay_vrrp_id | default(87) }}"
+mailrelay_server_vrrp_priority: "{{ mailrelay_vrrp_priority | default(100) }}"
 # Set only for Ansible ownership or initial standalone seeding. Never put secrets here.
-mailrelay_configuration: {}
-mailrelay_apply: false
+mailrelay_server_configuration: "{{ mailrelay_configuration | default({}) }}"
+mailrelay_server_apply: "{{ mailrelay_apply | default(false) }}"
 
 # Operator-owned profile/network/sender/optional recipient allowlists, no credential values.
-mailrelay_accounts: []
+mailrelay_server_accounts: "{{ mailrelay_accounts | default([]) }}"

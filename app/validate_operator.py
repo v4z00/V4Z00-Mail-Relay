@@ -6,6 +6,6 @@ from .bindings import read_bindings
 if __name__ == '__main__':
     try:
         read_bindings().check(parse(Path(sys.argv[1]).read_text()))
-    except Exception:
-        raise SystemExit('Operator configuration rejected')
+    except Exception as err:
+        raise SystemExit('Operator configuration rejected') from err
     print('Operator configuration valid')

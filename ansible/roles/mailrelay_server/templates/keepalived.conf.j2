@@ -1,5 +1,5 @@
 global_defs {
-    router_id MAILRELAY_{{ mailrelay_vrrp_priority }}
+    router_id MAILRELAY_{{ mailrelay_server_vrrp_priority }}
     enable_script_security
     script_user root
 }
@@ -14,16 +14,16 @@ vrrp_script check_relay {
 vrrp_instance MAILRELAY {
     state BACKUP
     interface eth0
-    virtual_router_id {{ mailrelay_vrrp_id }}
-    priority {{ mailrelay_vrrp_priority }}
+    virtual_router_id {{ mailrelay_server_vrrp_id }}
+    priority {{ mailrelay_server_vrrp_priority }}
     advert_int 1
     nopreempt
-    unicast_src_ip {{ mailrelay_node_ip }}
+    unicast_src_ip {{ mailrelay_server_node_ip }}
     unicast_peer {
-        {{ mailrelay_peer_ip }}
+        {{ mailrelay_server_peer_ip }}
     }
     virtual_ipaddress {
-        {{ mailrelay_vip }} dev eth0
+        {{ mailrelay_server_vip }} dev eth0
     }
     garp_master_delay 0
     garp_master_repeat 3

@@ -1,4 +1,3 @@
-import json
 import pytest
 from app.bindings import Bindings
 from app.broker import activate, read_draft

@@ -2,6 +2,8 @@
 
 # V4Z00 Mail Relay
 
+[![CI (staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml/badge.svg?branch=staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml?query=branch%3Astaging)
+
 > **WORK IN PROGRESS (WIP)** — Development preview; not a production release.
 
 Receive system notifications over TLS, map source hosts to outgoing mail accounts,
@@ -121,10 +123,10 @@ profile. Their credentials remain operator-provisioned.
 
 ## Ansible and HA
 
-The [deployment role](ansible/roles/mailrelay_server/) accepts `mailrelay_configuration`
-and `mailrelay_accounts` without secret values. Provision TLS files for UID 11003
+The [deployment role](ansible/roles/mailrelay_server/) accepts `mailrelay_server_configuration`
+and `mailrelay_server_accounts` without secret values. Provision TLS files for UID 11003
 and outbound native files for UID 11004 separately through a protected Ansible
-`no_log: true`, `diff: false` workflow. Set `mailrelay_apply: true` and an explicit
+`no_log: true`, `diff: false` workflow. Set `mailrelay_server_apply: true` and an explicit
 `--limit` after reviewing the plan. The role prevents implicit ownership changes.
 [Private migration export](tools/migration.py) creates a reviewable plan and does
 not switch existing client systems. Client rollout remains guarded until accepted.
