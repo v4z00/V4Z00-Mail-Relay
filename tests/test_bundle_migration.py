@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.api import create_app
 from app.bundle import export_bundle, compile_bundle
-from app.config import dump, parse
+from app.config import parse
 from tools.migration import migrate
 
 

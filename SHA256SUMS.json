@@ -134,7 +134,7 @@
     },
     "app/cli.py": {
       "mode": "0644",
-      "sha256": "dd03db83f52a33b73325dec54468635d3dff1bf438b75a37ba7ca87c22bdf944"
+      "sha256": "99f858bd0e5a93efb148682daf08b55a173b9089c900da6d6ef57bcba5d484f3"
     },
     "app/config.py": {
       "mode": "0644",
@@ -278,7 +278,7 @@
     },
     "tests/test_api.py": {
       "mode": "0644",
-      "sha256": "e0d203d1e282df2642025eca5f56cae2acdc2667a546d2e3109bc739dec38fb6"
+      "sha256": "f0f9c45fc40a3bb718fcd50442fd45c84f015fb6ede1fb4a5c2038cf188dce29"
     },
     "tests/test_assume_breach.py": {
       "mode": "0644",
@@ -286,11 +286,11 @@
     },
     "tests/test_broker.py": {
       "mode": "0644",
-      "sha256": "00882659fc87f7d3fd39d5b25adeb8b2033fbf6575b9937cf314aa617ec7d911"
+      "sha256": "6e4798dda2d030fa88571b06f449f8ad133051b1e4e240c359845671cd52fb6c"
     },
     "tests/test_bundle_migration.py": {
       "mode": "0644",
-      "sha256": "f5d0a6471485901bdf5b8d5474e739481d476e913303e9c910ad8f740f5a771e"
+      "sha256": "60cc578e2150e155c5a7fcbd59688168dfdc796bbda5f91e825249fbb9ef0961"
     },
     "tests/test_config.py": {
       "mode": "0644",
@@ -306,7 +306,7 @@
     },
     "tests/test_oauth_sync.py": {
       "mode": "0644",
-      "sha256": "2cef9ea94591fd33c5403abe19b56634f6a2fda0b964584c4a5893b5cc38eef7"
+      "sha256": "77b643d3862a2c83c28001d902c675b1e44764ebab433f7f6524826239f2acfa"
     },
     "tests/test_packaging.py": {
       "mode": "0644",
@@ -330,7 +330,7 @@
     },
     "tools/migration.py": {
       "mode": "0644",
-      "sha256": "251020ae44a1ff6f3d6d26e661abb95da3858835a32d43746c22f4da0270d275"
+      "sha256": "30325b7a4cb67b44c780f161ffb565a6f703322316b369a6366074185a972380"
     },
     "tools/pilot_message.py": {
       "mode": "0644",
