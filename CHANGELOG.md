@@ -1,5 +1,9 @@
 # Changelog / Änderungsverlauf
 
+## 0.2.3 – SSH-signed releases
+
+Reissue the current controller add-on with an SSH-signed release tag.
+
 ## 0.2.2 — 2026-11-27 — Work in Progress
 
 Pilot / Pilotbetrieb: Keepalived VIP moved to the standby after ingress pause.

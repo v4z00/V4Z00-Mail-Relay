@@ -22,7 +22,7 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "d7f225eec613d9baf369a693859b0ba5e5b4522ea4cffab36f418bfd773f4ce2"
+      "sha256": "ee8490cc3a70046505be1a7073b3802a5ea885dcf36289d7a1f487ac03c81f09"
     },
     "Dockerfile": {
       "mode": "0644",
@@ -46,7 +46,7 @@
     },
     "VERSION.txt": {
       "mode": "0644",
-      "sha256": "998f6b887ed7a6ef44e84210d0237b715bed42ea7254f48dc418afec0a484103"
+      "sha256": "3ab94c04d24986f3af288ba1cda2c0bbddbc5a89dff097182805f54578e1ea75"
     },
     "ansible/clients.yml": {
       "mode": "0644",
