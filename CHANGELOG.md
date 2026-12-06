@@ -1,5 +1,11 @@
 # Changelog / Änderungsverlauf
 
+## 2026-12-06 – Documentation / Dokumentation
+
+Mail Relay is now distributed under the MIT license.
+
+Mail Relay steht jetzt unter der MIT-Lizenz.
+
 ## 2026-12-06 – CI and dependencies / CI und Abhängigkeiten
 
 CI checks repository Ruff settings and formatting. Weekly grouped dependency updates target staging.

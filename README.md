@@ -202,3 +202,7 @@ ansible-playbook -i localhost, ansible/migrate.yml --syntax-check
 ```
 
 Production installation and client migration remain separate later steps. No existing Ansible repository is bundled into this application.
+
+## License
+
+Released under the [MIT License](LICENSE).

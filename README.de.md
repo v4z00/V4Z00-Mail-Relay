@@ -211,3 +211,7 @@ ansible-playbook -i localhost, ansible/migrate.yml --syntax-check
 ```
 
 Produktive Installation und Clientmigration bleiben eigene spätere Schritte. Die Anwendung enthält keines der vorhandenen Ansible-Repositories.
+
+## Lizenz
+
+Veröffentlicht unter der [MIT-Lizenz](LICENSE).

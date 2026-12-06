@@ -10,6 +10,7 @@ ARCHITECTURE.de.md
 CHANGELOG.md
 Dockerfile
 Dockerfile.dockerignore
+LICENSE
 PUBLIC_FILES.txt
 README.de.md
 README.md
