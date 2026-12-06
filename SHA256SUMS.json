@@ -16,6 +16,14 @@
       "mode": "0644",
       "sha256": "f93e891dbe2df8c1c8e2939dd1ce8990050b9a95a4c93cf0fa4db6a3687eddae"
     },
+    ".github/CODEOWNERS": {
+      "mode": "0644",
+      "sha256": "e4c55bf3814163a055e6f3f22fc55859c3d7609f3b17a58656c020d19f38b314"
+    },
+    ".github/dependabot.yml": {
+      "mode": "0644",
+      "sha256": "ba3db4c171f8d66619e6d753c792eabb03a305291fb2df8b9676d889fa578ace"
+    },
     ".github/workflows/ci.yml": {
       "mode": "0644",
       "sha256": "e3d80c78abc56e1265821e53a311c79bea9dffa00a38f3bdd14c67d5a2768f77"
@@ -30,7 +38,7 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "0c98eec04d3d9fa5886c73d134c3fa7564632afc96b9d03020d4dc1963e5e60f"
+      "sha256": "c4776e5e336e457a6e87c3b2f59450c14ee9ed19726561bd9f337c21cdb3c5b6"
     },
     "Dockerfile": {
       "mode": "0644",
@@ -42,7 +50,7 @@
     },
     "PUBLIC_FILES.txt": {
       "mode": "0644",
-      "sha256": "ef13f5aafe191bb781d0a7503808c0f9b726d479d14f0cf7aed33f27aa8a3304"
+      "sha256": "273fbe49f49dd599be3c99e36d3b36ee3634227af1ab4c47c6af6b5bc4611233"
     },
     "README.de.md": {
       "mode": "0644",

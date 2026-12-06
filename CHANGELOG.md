@@ -1,5 +1,11 @@
 # Changelog / Änderungsverlauf
 
+## 2026-12-06 – CI and dependencies / CI und Abhängigkeiten
+
+CI checks repository Ruff settings and formatting. Weekly grouped dependency updates target staging.
+
+CI prüft die Ruff-Regeln des Repositories und die Formatierung. Wöchentlich gruppierte Abhängigkeitsupdates zielen auf staging.
+
 ## 0.2.4 – 2026-12-04 – Continuous integration
 
 CI tests Ubuntu and Debian 12/13 and builds both Docker images. No migration
