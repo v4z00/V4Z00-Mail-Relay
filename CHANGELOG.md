@@ -1,5 +1,11 @@
 # Changelog / Änderungsverlauf
 
+## 0.2.5 – 2026-12-06
+
+Distribute the project under MIT and enforce repository lint and formatting in CI.
+
+Veröffentlicht das Projekt unter MIT und prüft Ruff-Regeln und Formatierung in CI.
+
 ## 2026-12-06 – Documentation / Dokumentation
 
 Mail Relay is now distributed under the MIT license.
