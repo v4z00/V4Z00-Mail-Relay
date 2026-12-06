@@ -3,6 +3,7 @@
 Only the ingress is exposed. Queue handoff and egress listen on loopback in
 the relay container. Postfix delivers one recipient per egress transaction.
 """
+
 import asyncio
 import hashlib
 import json
@@ -51,7 +52,11 @@ def prepare_message(content, host, config, peer):
     if message.defects:
         raise ValueError("Malformed message")
     for name in list(message.keys()):
-        if name.lower().startswith("x-v4z00-") or name.lower() in ("bcc", "resent-bcc", "return-path"):
+        if name.lower().startswith("x-v4z00-") or name.lower() in (
+            "bcc",
+            "resent-bcc",
+            "return-path",
+        ):
             del message[name]
     if host.sender:
         for name in ("From", "Sender", "Resent-From", "Resent-Sender"):
@@ -59,12 +64,16 @@ def prepare_message(content, host, config, peer):
                 del message[name]
         message["From"] = host.sender
     message[ROUTE_HEADER] = host.profile
-    message["Received"] = f"from {host.id} ([{peer}]) by {config.hostname} with ESMTPS; {formatdate(localtime=False)}"
+    message["Received"] = (
+        f"from {host.id} ([{peer}]) by {config.hostname} with ESMTPS; {formatdate(localtime=False)}"
+    )
     return message.as_bytes()
 
 
 def enqueue(sender, recipients, content):
-    with smtplib.SMTP("127.0.0.1", int(os.environ.get("QUEUE_PORT", "2525")), timeout=30) as smtp:
+    with smtplib.SMTP(
+        "127.0.0.1", int(os.environ.get("QUEUE_PORT", "2525")), timeout=30
+    ) as smtp:
         refused = smtp.sendmail(sender, recipients, content)
         if refused:
             raise RuntimeError("Local queue refused recipient")
@@ -95,8 +104,14 @@ class Ingress:
             host = config.find_host(session.peer[0])
             if not host:
                 return "550 5.7.1 Host not allowed"
-            content = prepare_message(envelope.original_content, host, config, session.peer[0])
-            sender = "" if envelope.mail_from in ("", "<>") else host.sender or envelope.mail_from
+            content = prepare_message(
+                envelope.original_content, host, config, session.peer[0]
+            )
+            sender = (
+                ""
+                if envelope.mail_from in ("", "<>")
+                else host.sender or envelope.mail_from
+            )
             async with self.limit:
                 await asyncio.to_thread(self.queue, sender, envelope.rcpt_tos, content)
             return "250 2.0.0 Accepted by durable queue"
@@ -112,7 +127,12 @@ class Ingress:
 def read_secret(profile):
     path = Path(profile.secret_file)
     # The schema permits only a direct file below /run/secrets, never an arbitrary path.
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536 or path.stat().st_mode & 0o077:
+    if (
+        path.is_symlink()
+        or not path.is_file()
+        or path.stat().st_size > 65536
+        or path.stat().st_mode & 0o077
+    ):
         raise ValueError("Invalid secret file")
     return path.read_text().rstrip("\r\n")
 
@@ -124,29 +144,57 @@ class Tokens:
 
     def get(self, profile):
         secret = read_secret(profile)
-        key = (profile.id, profile.kind, profile.client_id, profile.tenant_id, profile.username, profile.certificate_thumbprint, hashlib.sha256(secret.encode()).hexdigest())
+        key = (
+            profile.id,
+            profile.kind,
+            profile.client_id,
+            profile.tenant_id,
+            profile.username,
+            profile.certificate_thumbprint,
+            hashlib.sha256(secret.encode()).hexdigest(),
+        )
         with self.lock:
-            self.cache = {k: v for k, v in self.cache.items() if k[0] != profile.id or k == key}
+            self.cache = {
+                k: v for k, v in self.cache.items() if k[0] != profile.id or k == key
+            }
             if profile.kind == "m365":
                 import msal
+
                 if key not in self.cache:
                     self.cache[key] = msal.ConfidentialClientApplication(
-                        profile.client_id, authority=f"https://login.microsoftonline.com/{profile.tenant_id}",
-                        client_credential={"private_key": secret, "thumbprint": profile.certificate_thumbprint} if profile.certificate_thumbprint else secret, timeout=20)
-                result = self.cache[key].acquire_token_for_client(scopes=["https://outlook.office365.com/.default"])
+                        profile.client_id,
+                        authority=f"https://login.microsoftonline.com/{profile.tenant_id}",
+                        client_credential={
+                            "private_key": secret,
+                            "thumbprint": profile.certificate_thumbprint,
+                        }
+                        if profile.certificate_thumbprint
+                        else secret,
+                        timeout=20,
+                    )
+                result = self.cache[key].acquire_token_for_client(
+                    scopes=["https://outlook.office365.com/.default"]
+                )
                 if "access_token" not in result:
                     raise RuntimeError("OAuth token acquisition failed")
                 return result["access_token"]
             from google.auth.transport.requests import Request
             from google.oauth2.credentials import Credentials
+
             if key not in self.cache:
                 data = json.loads(secret)
-                self.cache[key] = Credentials(None, refresh_token=data["refresh_token"],
-                    token_uri="https://oauth2.googleapis.com/token", client_id=data["client_id"],
-                    client_secret=data["client_secret"], scopes=["https://mail.google.com/"])
+                self.cache[key] = Credentials(
+                    None,
+                    refresh_token=data["refresh_token"],
+                    token_uri="https://oauth2.googleapis.com/token",
+                    client_id=data["client_id"],
+                    client_secret=data["client_secret"],
+                    scopes=["https://mail.google.com/"],
+                )
             credentials = self.cache[key]
             if not credentials.valid:
                 from functools import partial
+
                 credentials.refresh(partial(Request(), timeout=20))
             if not credentials.token:
                 raise RuntimeError("OAuth token acquisition failed")
@@ -168,7 +216,14 @@ def deliver(profile, hostname, sender, recipient, content, tokens):
         if profile.kind in ("m365", "google"):
             token = tokens.get(profile)
             # smtplib encodes the response. Never log SMTP debug or authentication payloads.
-            smtp.auth("XOAUTH2", lambda challenge=None: f"user={profile.username}\x01auth=Bearer {token}\x01\x01" if challenge is None else "")
+            smtp.auth(
+                "XOAUTH2",
+                lambda challenge=None: (
+                    f"user={profile.username}\x01auth=Bearer {token}\x01\x01"
+                    if challenge is None
+                    else ""
+                ),
+            )
         elif profile.username:
             smtp.login(profile.username, read_secret(profile))
         refused = smtp.sendmail(sender, [recipient], content)
@@ -194,7 +249,9 @@ class Egress:
         self.active += 1
         try:
             config = self.configuration.get()
-            message = BytesParser(policy=policy.SMTP).parsebytes(envelope.original_content)
+            message = BytesParser(policy=policy.SMTP).parsebytes(
+                envelope.original_content
+            )
             routes = message.get_all(ROUTE_HEADER, [])
             if len(routes) > 1:
                 return "451 4.3.0 Ambiguous queue route"
@@ -203,18 +260,35 @@ class Egress:
             if not profile:
                 return "451 4.3.0 Queued profile no longer configured"
             if self.bindings:
-                self.bindings.delivery(profile, envelope.mail_from, envelope.rcpt_tos[0])
+                self.bindings.delivery(
+                    profile, envelope.mail_from, envelope.rcpt_tos[0]
+                )
             if ROUTE_HEADER in message:
                 del message[ROUTE_HEADER]
             async with self.limit:
-                await asyncio.to_thread(self.transport, profile, config.hostname, envelope.mail_from,
-                    envelope.rcpt_tos[0], message.as_bytes(), self.tokens)
+                await asyncio.to_thread(
+                    self.transport,
+                    profile,
+                    config.hostname,
+                    envelope.mail_from,
+                    envelope.rcpt_tos[0],
+                    message.as_bytes(),
+                    self.tokens,
+                )
             return "250 2.0.0 Upstream accepted message"
         except smtplib.SMTPRecipientsRefused as exc:
             permanent = all(code >= 500 for code, _ in exc.recipients.values())
-            return "550 5.1.1 Upstream rejected recipient" if permanent else "451 4.3.0 Upstream temporarily unavailable"
+            return (
+                "550 5.1.1 Upstream rejected recipient"
+                if permanent
+                else "451 4.3.0 Upstream temporarily unavailable"
+            )
         except (smtplib.SMTPDataError, smtplib.SMTPSenderRefused) as exc:
-            return "550 5.0.0 Upstream rejected message" if exc.smtp_code >= 500 else "451 4.3.0 Upstream temporarily unavailable"
+            return (
+                "550 5.0.0 Upstream rejected message"
+                if exc.smtp_code >= 500
+                else "451 4.3.0 Upstream temporarily unavailable"
+            )
         except Exception as exc:
             log.warning("Upstream delivery deferred (%s)", type(exc).__name__)
             return "451 4.3.0 Delivery deferred; retained in queue"
@@ -231,28 +305,48 @@ class Readiness:
         while not stop.is_set():
             try:
                 self.configuration.get()
-                with smtplib.SMTP("127.0.0.1", int(os.environ.get("QUEUE_PORT", "2525")), timeout=2) as smtp:
+                with smtplib.SMTP(
+                    "127.0.0.1", int(os.environ.get("QUEUE_PORT", "2525")), timeout=2
+                ) as smtp:
                     if smtp.noop()[0] != 250:
                         raise RuntimeError("Queue health check failed")
-                with smtplib.SMTP("127.0.0.1", int(os.environ.get("SMTP_LISTEN_PORT", "587")), timeout=2) as smtp:
+                with smtplib.SMTP(
+                    "127.0.0.1",
+                    int(os.environ.get("SMTP_LISTEN_PORT", "587")),
+                    timeout=2,
+                ) as smtp:
                     smtp.ehlo()
                     if not smtp.has_extn("starttls"):
                         raise RuntimeError("Ingress TLS not available")
                 self.ready = True
             except Exception:
                 self.ready = False
-            status = {"at": time.time(), "state": "ready" if self.ready else "not_ready",
-                      "revision": self.configuration.revision, "node": os.environ.get("NODE_ID", "relay"),
-                      "ha_mode": os.environ.get("HA_MODE", "single")}
+            status = {
+                "at": time.time(),
+                "state": "ready" if self.ready else "not_ready",
+                "revision": self.configuration.revision,
+                "node": os.environ.get("NODE_ID", "relay"),
+                "ha_mode": os.environ.get("HA_MODE", "single"),
+            }
             # postqueue metadata is only counted, never included in the management response.
             try:
                 import subprocess
-                result = subprocess.run(["postqueue", "-j"], capture_output=True, text=True, timeout=3, check=True)
+
+                result = subprocess.run(
+                    ["postqueue", "-j"],
+                    capture_output=True,
+                    text=True,
+                    timeout=3,
+                    check=True,
+                )
                 status["queue_count"] = len(result.stdout.splitlines())
             except Exception:
                 log.debug("Could not count queued messages")
             try:
-                atomic_write(Path(os.environ.get("MAILRELAY_STATUS", "/status")) / "node.json", json.dumps(status))
+                atomic_write(
+                    Path(os.environ.get("MAILRELAY_STATUS", "/status")) / "node.json",
+                    json.dumps(status),
+                )
             except OSError:
                 log.warning("Cannot persist node status")
             stop.wait(2)
@@ -270,31 +364,48 @@ def main():
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
-    kwargs = dict(data_size_limit=MAX_MESSAGE, enable_SMTPUTF8=False,
-                  auth_exclude_mechanism=["LOGIN", "PLAIN"], ready_timeout=10)
+    kwargs = dict(
+        data_size_limit=MAX_MESSAGE,
+        enable_SMTPUTF8=False,
+        auth_exclude_mechanism=["LOGIN", "PLAIN"],
+        ready_timeout=10,
+    )
     if role == "ingress":
         handler = Ingress(configuration)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain("/run/secrets/smtp.crt", "/run/secrets/smtp.key")
-        controller = Controller(handler, hostname="0.0.0.0", port=587,
-                                tls_context=context, require_starttls=True, **kwargs)
+        controller = Controller(
+            handler,
+            hostname="0.0.0.0",
+            port=587,
+            tls_context=context,
+            require_starttls=True,
+            **kwargs,
+        )
     else:
         from .bindings import PolicyResolver
+
         handler = Egress(configuration)
-        handler.bindings = PolicyResolver(allow_versions=os.environ.get("MANAGEMENT_MODE", "standalone") == "standalone")
+        handler.bindings = PolicyResolver(
+            allow_versions=os.environ.get("MANAGEMENT_MODE", "standalone")
+            == "standalone"
+        )
         handler.bindings.check(configuration.get())
         controller = Controller(handler, hostname="127.0.0.1", port=2526, **kwargs)
     controller.start()
     if role == "ingress":
         readiness = Readiness(configuration)
         threading.Thread(target=readiness.run, args=(stop,), daemon=True).start()
+
         class Health(BaseHTTPRequestHandler):
             def do_GET(self):
                 self.send_response(200 if readiness.ready else 503)
                 self.end_headers()
+
             def log_message(self, *args):
                 pass
+
         health = ThreadingHTTPServer(("127.0.0.1", 8081), Health)
         threading.Thread(target=health.serve_forever, daemon=True).start()
     stop.wait()

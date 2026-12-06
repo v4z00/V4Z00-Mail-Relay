@@ -22,11 +22,19 @@ def create_app(root=None, origin=None):
     root = Path(root or os.environ.get("MAILRELAY_DATA", "/data"))
     origin = origin or os.environ.get("PUBLIC_ORIGIN", "http://127.0.0.1:8080")
     parsed_origin = urlsplit(origin)
-    if parsed_origin.scheme not in ("http", "https") or not parsed_origin.hostname or parsed_origin.path:
+    if (
+        parsed_origin.scheme not in ("http", "https")
+        or not parsed_origin.hostname
+        or parsed_origin.path
+    ):
         raise ValueError("PUBLIC_ORIGIN muss eine HTTP(S)-Origin ohne Pfad sein")
     store = Store(root / "config")
     audit = Audit(root / "audit.sqlite3")
-    trusted_proxies = [ipaddress.ip_network(v.strip(), strict=True) for v in os.environ.get("TRUSTED_PROXY_CIDRS", "").split(",") if v.strip()]
+    trusted_proxies = [
+        ipaddress.ip_network(v.strip(), strict=True)
+        for v in os.environ.get("TRUSTED_PROXY_CIDRS", "").split(",")
+        if v.strip()
+    ]
     management = os.environ.get("MANAGEMENT_MODE", "standalone")
     if management not in ("standalone", "ansible"):
         raise ValueError("MANAGEMENT_MODE muss standalone oder ansible sein")
@@ -38,18 +46,31 @@ def create_app(root=None, origin=None):
     source = Path(os.environ.get("ANSIBLE_CONFIG", "/managed/active.yml"))
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.audit, app.state.store = audit, store
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[parsed_origin.hostname, "localhost", "127.0.0.1"])
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=[parsed_origin.hostname, "localhost", "127.0.0.1"],
+    )
 
     def failure(error_code, status=400):
         # Stable machine codes; the UI localises them without exposing raw errors.
-        return JSONResponse({"error": error_code, "error_code": error_code}, status_code=status)
+        return JSONResponse(
+            {"error": error_code, "error_code": error_code}, status_code=status
+        )
 
     @app.middleware("http")
     async def security(request: Request, next_handler):
-        if readonly and request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD"):
+        if (
+            readonly
+            and request.url.path.startswith("/api/")
+            and request.method not in ("GET", "HEAD")
+        ):
             return failure("read_only", 423)
         if request.method not in ("GET", "HEAD"):
-            if request.headers.get("origin") != origin or request.headers.get("content-type", "").split(";")[0] != "application/json":
+            if (
+                request.headers.get("origin") != origin
+                or request.headers.get("content-type", "").split(";")[0]
+                != "application/json"
+            ):
                 return failure("origin_forbidden", 403)
             try:
                 size = int(request.headers.get("content-length", "0"))
@@ -79,22 +100,35 @@ def create_app(root=None, origin=None):
             if readonly and request.method not in ("GET", "HEAD"):
                 return failure("read_only", 423)
         response = await next_handler(request)
-        response.headers.update({
-            "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-            "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
-            "Cache-Control": "no-store", "X-Frame-Options": "DENY",
-        })
+        response.headers.update(
+            {
+                "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+                "Cache-Control": "no-store",
+                "X-Frame-Options": "DENY",
+            }
+        )
         if parsed_origin.scheme == "https":
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
     def error_response(exc, code=400):
-        error_code = "invalid_yaml" if isinstance(exc, yaml.YAMLError) else "validation_failed"
+        error_code = (
+            "invalid_yaml" if isinstance(exc, yaml.YAMLError) else "validation_failed"
+        )
         return failure(error_code, code)
 
-    for exception in (ValueError, ValidationError, yaml.YAMLError, RequestValidationError):
+    for exception in (
+        ValueError,
+        ValidationError,
+        yaml.YAMLError,
+        RequestValidationError,
+    ):
+
         async def handle_error(request, exc):
             return error_response(exc)
+
         app.add_exception_handler(exception, handle_error)
 
     @app.exception_handler(Conflict)
@@ -111,11 +145,16 @@ def create_app(root=None, origin=None):
 
     @app.get("/api/me")
     def me(request: Request):
-        return {"display_name": request.state.actor, "attributed": request.state.actor != "Netzzugang", "access": "reverse-proxy-firewall"}
+        return {
+            "display_name": request.state.actor,
+            "attributed": request.state.actor != "Netzzugang",
+            "access": "reverse-proxy-firewall",
+        }
 
     @app.get("/api/config")
     def config():
         from .config import revision
+
         if management == "ansible":
             text = source.read_text() if source.is_file() else ""
             draft = active = {"yaml": text, "revision": revision(text)}
@@ -124,37 +163,79 @@ def create_app(root=None, origin=None):
             active_path = Path("/runtime/active.yml")
             text = active_path.read_text() if active_path.is_file() else ""
             active = {"yaml": text, "revision": revision(text)}
-        return {"draft": draft, "active_revision": active["revision"],
-                "config": parse(draft["yaml"]).model_dump() if draft["yaml"] else None,
-                "activation_available": Path("/ipc/activate.sock").exists() and not readonly,
-                "account_editing_available": Path("/account-ipc/accounts.sock").exists() and not readonly,
-                "management": management, "read_only": readonly,
-                "source_type": "ansible" if management == "ansible" else "replica" if replica else "standalone",
-                "source": "Ansible" if management == "ansible" else "Replica (nur lesend)" if replica else "Lokale YAML / Webverwaltung"}
+        return {
+            "draft": draft,
+            "active_revision": active["revision"],
+            "config": parse(draft["yaml"]).model_dump() if draft["yaml"] else None,
+            "activation_available": Path("/ipc/activate.sock").exists()
+            and not readonly,
+            "account_editing_available": Path("/account-ipc/accounts.sock").exists()
+            and not readonly,
+            "management": management,
+            "read_only": readonly,
+            "source_type": "ansible"
+            if management == "ansible"
+            else "replica"
+            if replica
+            else "standalone",
+            "source": "Ansible"
+            if management == "ansible"
+            else "Replica (nur lesend)"
+            if replica
+            else "Lokale YAML / Webverwaltung",
+        }
 
     @app.post("/api/validate")
     def validate(body: dict):
-        config = parse(body["yaml"]) if isinstance(body.get("yaml"), str) else Config.model_validate(body.get("config"))
+        config = (
+            parse(body["yaml"])
+            if isinstance(body.get("yaml"), str)
+            else Config.model_validate(body.get("config"))
+        )
         return {"yaml": dump(config), "config": config.model_dump()}
 
     @app.get("/api/bundle")
     def bundle():
         import io
         import zipfile
+
         data = config()["config"]
         if data is None:
             raise ValueError("Noch keine Konfiguration vorhanden")
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as archive:
-            archive.writestr("relay.yml", yaml.safe_dump({k: data[k] for k in ("schema_version", "hostname", "default_profile")}, sort_keys=False))
-            archive.writestr("hosts.yml", yaml.safe_dump(data["hosts"], sort_keys=False, allow_unicode=True))
+            archive.writestr(
+                "relay.yml",
+                yaml.safe_dump(
+                    {
+                        k: data[k]
+                        for k in ("schema_version", "hostname", "default_profile")
+                    },
+                    sort_keys=False,
+                ),
+            )
+            archive.writestr(
+                "hosts.yml",
+                yaml.safe_dump(data["hosts"], sort_keys=False, allow_unicode=True),
+            )
             for profile in data["profiles"]:
-                archive.writestr(f"profiles/{profile['id']}.yml", yaml.safe_dump(profile, sort_keys=False, allow_unicode=True))
-        return Response(stream.getvalue(), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="mailrelay-config.zip"'})
+                archive.writestr(
+                    f"profiles/{profile['id']}.yml",
+                    yaml.safe_dump(profile, sort_keys=False, allow_unicode=True),
+                )
+        return Response(
+            stream.getvalue(),
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": 'attachment; filename="mailrelay-config.zip"'
+            },
+        )
 
     @app.post("/api/config")
     def save(request: Request, body: dict):
-        if not isinstance(body.get("yaml"), str) or not isinstance(body.get("revision"), str):
+        if not isinstance(body.get("yaml"), str) or not isinstance(
+            body.get("revision"), str
+        ):
             raise ValueError("YAML und Revision fehlen")
         saved = store.save(body["yaml"], body["revision"])
         audit.record(request.state.actor, "config.save", saved["revision"])
@@ -163,6 +244,7 @@ def create_app(root=None, origin=None):
     @app.post("/api/activate")
     def activate(request: Request, body: dict):
         from .broker import client
+
         if set(body) != {"revision"} or not isinstance(body["revision"], str):
             raise ValueError("Invalid revision")
         try:
@@ -177,19 +259,35 @@ def create_app(root=None, origin=None):
     @app.get("/api/accounts/{account_id}")
     def account_metadata(account_id: str):
         from .provisioning import client as provision
+
         data = config()["config"]
-        profile = next((p for p in (data or {}).get("profiles", []) if p["id"] == account_id), None)
+        profile = next(
+            (p for p in (data or {}).get("profiles", []) if p["id"] == account_id), None
+        )
         if not profile:
             return failure("not_found", 404)
         if management == "ansible" or not Path("/account-ipc/accounts.sock").exists():
             # The active YAML is safe to read, but no secret path is opened here.
-            return {"ok": True, "account": {"profile": profile, "networks": [], "senders": [], "recipients": []},
-                    "credential_configured": bool(profile["secret_file"]), "read_only": True}
+            return {
+                "ok": True,
+                "account": {
+                    "profile": profile,
+                    "networks": [],
+                    "senders": [],
+                    "recipients": [],
+                },
+                "credential_configured": bool(profile["secret_file"]),
+                "read_only": True,
+            }
         try:
             from .bindings import Account
+
             result = provision({"job": "account-metadata", "profile": profile})
-            return {"ok": True, "account": Account.model_validate(result["account"]).model_dump(),
-                    "credential_configured": bool(result.get("credential_configured"))}
+            return {
+                "ok": True,
+                "account": Account.model_validate(result["account"]).model_dump(),
+                "credential_configured": bool(result.get("credential_configured")),
+            }
         except (Rejected, OSError, ValueError):
             return failure("storage_unavailable", 503)
 
@@ -198,9 +296,14 @@ def create_app(root=None, origin=None):
         # A credential is accepted only for this write; it is never added to the
         # UI store, history, audit or returned model. The worker owns native files.
         from .provisioning import client as provision
+
         if set(body) != {"profile", "networks", "senders", "recipients", "secret"}:
             raise ValueError("Invalid account request")
-        if parsed_origin.scheme != "https" and parsed_origin.hostname not in ("localhost", "127.0.0.1", "::1"):
+        if parsed_origin.scheme != "https" and parsed_origin.hostname not in (
+            "localhost",
+            "127.0.0.1",
+            "::1",
+        ):
             return failure("credential_transport_required", 403)
         current = config()
         data = current["config"]
@@ -208,10 +311,16 @@ def create_app(root=None, origin=None):
             raise ValueError("Initialize configuration first")
         if not isinstance(body["profile"], dict):
             raise ValueError("Invalid account metadata")
-        previous = next((p for p in data["profiles"] if p["id"] == body["profile"].get("id")), None)
-        operation = AccountUpdate.model_validate({**body,"job":"set-account","previous":previous})
+        previous = next(
+            (p for p in data["profiles"] if p["id"] == body["profile"].get("id")), None
+        )
+        operation = AccountUpdate.model_validate(
+            {**body, "job": "set-account", "previous": previous}
+        )
         payload = operation.model_dump(exclude={"secret"})
-        payload["secret"] = operation.secret.get_secret_value() if operation.secret else None
+        payload["secret"] = (
+            operation.secret.get_secret_value() if operation.secret else None
+        )
         try:
             result = provision(payload)
         except Rejected as exc:
@@ -220,10 +329,16 @@ def create_app(root=None, origin=None):
             return failure("storage_unavailable", 503)
         # Only safe account metadata is recorded or sent back. Saving/activation
         # still uses the ordinary revision/CAS flow; old live bindings remain valid.
-        audit.record(request.state.actor, "account.provision", result["account"]["profile"]["id"])
+        audit.record(
+            request.state.actor, "account.provision", result["account"]["profile"]["id"]
+        )
         from .bindings import Account
-        return {"ok": True, "account": Account.model_validate(result["account"]).model_dump(),
-                "credential_configured": bool(result.get("credential_configured"))}
+
+        return {
+            "ok": True,
+            "account": Account.model_validate(result["account"]).model_dump(),
+            "credential_configured": bool(result.get("credential_configured")),
+        }
 
     @app.get("/api/history")
     def history():
@@ -232,6 +347,7 @@ def create_app(root=None, origin=None):
     @app.get("/api/revisions/{digest}")
     def snapshot(digest: str):
         import re
+
         if not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise ValueError("Ungültige Revision")
         path = store.root / "history" / f"{digest}.yml"
@@ -242,13 +358,20 @@ def create_app(root=None, origin=None):
     @app.get("/api/status")
     def status():
         import time
+
         path = Path(os.environ.get("MAILRELAY_STATUS", "/status")) / "node.json"
         if not path.is_file():
             return {"state": "unknown", "message": "Noch kein Maildienst gemeldet"}
         try:
             data = json.loads(path.read_text())
-            safe = {key: data[key] for key in ("at", "state", "revision", "node", "ha_mode", "queue_count") if key in data}
-            if not isinstance(safe.get("at"), (int, float)) or safe.get("state") not in ("ready", "not_ready"):
+            safe = {
+                key: data[key]
+                for key in ("at", "state", "revision", "node", "ha_mode", "queue_count")
+                if key in data
+            }
+            if not isinstance(safe.get("at"), (int, float)) or safe.get(
+                "state"
+            ) not in ("ready", "not_ready"):
                 raise ValueError("Invalid status")
             safe["stale"] = time.time() - safe["at"] > 15
             return safe

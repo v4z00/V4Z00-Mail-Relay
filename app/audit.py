@@ -1,4 +1,5 @@
 """Parameter-bound local change log; no accounts or application passwords."""
+
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -28,8 +29,16 @@ class Audit:
 
     def record(self, actor, action, target=""):
         with self.db() as db:
-            db.execute("INSERT INTO audit(at,actor,action,target) VALUES(?,?,?,?)", (time.time(), actor, action, target))
+            db.execute(
+                "INSERT INTO audit(at,actor,action,target) VALUES(?,?,?,?)",
+                (time.time(), actor, action, target),
+            )
 
     def history(self):
         with self.db() as db:
-            return [dict(r) for r in db.execute("SELECT id,at,actor,action,target FROM audit ORDER BY id DESC LIMIT 200")]
+            return [
+                dict(r)
+                for r in db.execute(
+                    "SELECT id,at,actor,action,target FROM audit ORDER BY id DESC LIMIT 200"
+                )
+            ]

@@ -1,4 +1,5 @@
 """Operator-owned authority. UI drafts cannot expand its delivery permissions."""
+
 import hashlib
 import ipaddress
 import json
@@ -9,16 +10,16 @@ from .config import Model, Profile, Config, Host, mailbox, load_document
 
 class Account(Model):
     profile: Profile
-    networks: list[str] = Field(min_length=1,max_length=32)
-    senders: list[str] = Field(min_length=1,max_length=1000)
-    recipients: list[str] = Field(default_factory=list,max_length=1000)
+    networks: list[str] = Field(min_length=1, max_length=32)
+    senders: list[str] = Field(min_length=1, max_length=1000)
+    recipients: list[str] = Field(default_factory=list, max_length=1000)
 
-    @field_validator('networks')
+    @field_validator("networks")
     @classmethod
     def networks_valid(cls, values):
         return Host.validate_networks(values)
 
-    @field_validator('senders','recipients')
+    @field_validator("senders", "recipients")
     @classmethod
     def addresses_valid(cls, values):
         return [mailbox(value) for value in values]
@@ -30,69 +31,84 @@ class Bindings(Model):
     def check(self, config: Config):
         accounts = {a.profile.id: a for a in self.accounts}
         if len(accounts) != len(self.accounts):
-            raise ValueError('Duplicate account')
+            raise ValueError("Duplicate account")
         for profile in config.profiles:
             if profile.id not in accounts or profile != accounts[profile.id].profile:
-                raise ValueError('Account binding mismatch')
+                raise ValueError("Account binding mismatch")
         for host in config.hosts:
             account = accounts[host.profile]
             if not host.sender or host.sender not in account.senders:
-                raise ValueError('Sender outside account policy')
+                raise ValueError("Sender outside account policy")
             for cidr in host.networks:
                 network = ipaddress.ip_network(cidr)
-                if not any(network.version == (allowed := ipaddress.ip_network(n)).version and network.subnet_of(allowed) for n in account.networks):
-                    raise ValueError('Source outside account policy')
+                if not any(
+                    network.version == (allowed := ipaddress.ip_network(n)).version
+                    and network.subnet_of(allowed)
+                    for n in account.networks
+                ):
+                    raise ValueError("Source outside account policy")
         return config
 
     def delivery(self, profile, sender, recipient):
         account = next((a for a in self.accounts if a.profile.id == profile.id), None)
         if not account or account.profile != profile:
-            raise ValueError('Unknown account')
+            raise ValueError("Unknown account")
         if sender and sender not in account.senders:
-            raise ValueError('Sender outside account policy')
+            raise ValueError("Sender outside account policy")
         if account.recipients and recipient not in account.recipients:
-            raise ValueError('Recipient outside account policy')
+            raise ValueError("Recipient outside account policy")
 
 
-def read_bindings(path='/policy/accounts.yml'):
+def read_bindings(path="/policy/accounts.yml"):
     return Bindings.model_validate(load_document(Path(path).read_text()))
 
 
 def profile_digest(profile):
-    return hashlib.sha256(json.dumps(profile.model_dump(),sort_keys=True,separators=(',',':')).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(profile.model_dump(), sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
 
 
-def resolve_account(profile, path=Path('/policy/accounts.yml'), allow_versions=True):
-    path=Path(path)
-    digest=profile_digest(profile)
+def resolve_account(profile, path=Path("/policy/accounts.yml"), allow_versions=True):
+    path = Path(path)
+    digest = profile_digest(profile)
     if allow_versions:
-        if (path.parent / 'retired-accounts' / (digest + '.txt')).exists():
-            raise ValueError('Account version retired')
-        if (path.parent / 'retired-credentials' / Path(profile.secret_file).name).is_file():
-            raise ValueError('Credential retired')
-    version=path.parent/'account-versions'/profile.id/(digest+'.yml')
+        if (path.parent / "retired-accounts" / (digest + ".txt")).exists():
+            raise ValueError("Account version retired")
+        if (
+            path.parent / "retired-credentials" / Path(profile.secret_file).name
+        ).is_file():
+            raise ValueError("Credential retired")
+    version = path.parent / "account-versions" / profile.id / (digest + ".yml")
     if allow_versions and version.exists():
-        if any(p.is_symlink() for p in (version,version.parent,version.parent.parent)) or version.stat().st_size>131072:
-            raise ValueError('Invalid account version')
-        account=Account.model_validate(load_document(version.read_text()))
+        if (
+            any(
+                p.is_symlink() for p in (version, version.parent, version.parent.parent)
+            )
+            or version.stat().st_size > 131072
+        ):
+            raise ValueError("Invalid account version")
+        account = Account.model_validate(load_document(version.read_text()))
         if account.profile != profile:
-            raise ValueError('Account binding mismatch')
+            raise ValueError("Account binding mismatch")
         return account
     for account in read_bindings(path).accounts:
         if account.profile == profile:
             return account
-    raise ValueError('Account binding mismatch')
+    raise ValueError("Account binding mismatch")
 
 
 class PolicyResolver:
-    def __init__(self, path=Path('/policy/accounts.yml'), allow_versions=True):
-        self.path=Path(path)
-        self.allow_versions=allow_versions
+    def __init__(self, path=Path("/policy/accounts.yml"), allow_versions=True):
+        self.path = Path(path)
+        self.allow_versions = allow_versions
 
     def check(self, config):
-        accounts=[resolve_account(p,self.path,self.allow_versions) for p in config.profiles]
+        accounts = [
+            resolve_account(p, self.path, self.allow_versions) for p in config.profiles
+        ]
         return Bindings(accounts=accounts).check(config)
 
     def delivery(self, profile, sender, recipient):
-        account=resolve_account(profile,self.path,self.allow_versions)
-        Bindings(accounts=[account]).delivery(profile,sender,recipient)
+        account = resolve_account(profile, self.path, self.allow_versions)
+        Bindings(accounts=[account]).delivery(profile, sender, recipient)

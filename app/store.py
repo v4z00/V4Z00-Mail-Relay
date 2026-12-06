@@ -62,4 +62,5 @@ class Store:
         if text:
             atomic_write(self.root / "history" / f"{revision(text)}.yml", text)
             from .bundle import export_bundle
+
             export_bundle(parse(text), self.root / "history" / revision(text))

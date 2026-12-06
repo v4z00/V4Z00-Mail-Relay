@@ -22,7 +22,9 @@ def test_web_is_optional_and_no_docker_socket_or_user_management_is_packaged():
 def test_both_dockerfile_contexts_exclude_private_runtime_files():
     main = Path("Dockerfile.dockerignore").read_text()
     assert Path("docker/keepalived.Dockerfile.dockerignore").read_text() == main
-    assert {"secrets", "data", "runtime", "policy", ".env", "ARBEITSSTAND.md"} <= set(main.splitlines())
+    assert {"secrets", "data", "runtime", "policy", ".env", "ARBEITSSTAND.md"} <= set(
+        main.splitlines()
+    )
 
 
 def test_compose_mappings_have_no_duplicate_keys():
@@ -31,7 +33,9 @@ def test_compose_mappings_have_no_duplicate_keys():
     def validate(node):
         if isinstance(node, MappingNode):
             keys = [key.value for key, _ in node.value]
-            assert len(keys) == len(set(keys)), f"Duplicate key at line {node.start_mark.line + 1}"
+            assert len(keys) == len(set(keys)), (
+                f"Duplicate key at line {node.start_mark.line + 1}"
+            )
             for _, value in node.value:
                 validate(value)
         elif isinstance(node, SequenceNode):

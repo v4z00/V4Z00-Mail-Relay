@@ -34,10 +34,34 @@ def test_sender_and_route_spoofing_are_replaced(config):
 def tls(tmp_path):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
-    cert = x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(x509.random_serial_number()).not_valid_before(datetime.now(timezone.utc)-timedelta(minutes=1)).not_valid_after(datetime.now(timezone.utc)+timedelta(days=1)).add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]), critical=False).sign(key, hashes.SHA256())
-    crt, private = tmp_path/"test.crt", tmp_path/"test.key"
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(datetime.now(timezone.utc) - timedelta(minutes=1))
+        .not_valid_after(datetime.now(timezone.utc) + timedelta(days=1))
+        .add_extension(
+            x509.SubjectAlternativeName(
+                [
+                    x509.DNSName("localhost"),
+                    x509.IPAddress(ipaddress.ip_address("127.0.0.1")),
+                ]
+            ),
+            critical=False,
+        )
+        .sign(key, hashes.SHA256())
+    )
+    crt, private = tmp_path / "test.crt", tmp_path / "test.key"
     crt.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-    private.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    private.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
     server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     server.load_cert_chain(crt, private)
     client = ssl.create_default_context(cafile=str(crt))
@@ -46,14 +70,21 @@ def tls(tmp_path):
 
 @pytest.fixture
 def smtp_server(tmp_path, text, tls):
-    path = tmp_path/"active.yml"
+    path = tmp_path / "active.yml"
     path.write_text(text)
     messages = []
     handler = Ingress(Configuration(path), lambda *args: messages.append(args))
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    controller = Controller(handler, hostname="127.0.0.1", port=port, tls_context=tls[0], require_starttls=True, enable_SMTPUTF8=False)
+    controller = Controller(
+        handler,
+        hostname="127.0.0.1",
+        port=port,
+        tls_context=tls[0],
+        require_starttls=True,
+        enable_SMTPUTF8=False,
+    )
     controller.start()
     yield port, handler, messages, path
     controller.stop()
@@ -65,14 +96,20 @@ def test_real_smtp_requires_tls_and_waits_for_queue(smtp_server, tls):
         smtp.ehlo()
         assert smtp.mail("original@example.org")[0] == 530
         smtp.starttls(context=tls[1])
-        smtp.sendmail("original@example.org", ["to@example.org"], b"From: original@example.org\r\nSubject: test\r\n\r\nbody")
+        smtp.sendmail(
+            "original@example.org",
+            ["to@example.org"],
+            b"From: original@example.org\r\nSubject: test\r\n\r\nbody",
+        )
     assert len(messages) == 1 and messages[0][0] == "host@example.org"
 
 
 def test_queue_failure_returns_retryable_status(smtp_server, tls):
     port, handler, messages, _ = smtp_server
+
     def fail(*args):
         raise OSError("synthetic queue outage")
+
     handler.queue = fail
     with smtplib.SMTP("127.0.0.1", port, timeout=5) as smtp:
         smtp.starttls(context=tls[1])
@@ -101,32 +138,65 @@ def test_null_envelope_sender_is_preserved(smtp_server, tls):
 
 
 def test_egress_one_recipient_and_route_removal(tmp_path, text):
-    path = tmp_path/"config.yml"; path.write_text(text)
+    path = tmp_path / "config.yml"
+    path.write_text(text)
     captured = []
     handler = Egress(Configuration(path), lambda *args: captured.append(args))
-    envelope = SimpleNamespace(rcpt_tos=[], mail_from="a@example.org", original_content=b"X-V4Z00-Route: smtp\r\nSubject: Test\r\n\r\nbody")
+    envelope = SimpleNamespace(
+        rcpt_tos=[],
+        mail_from="a@example.org",
+        original_content=b"X-V4Z00-Route: smtp\r\nSubject: Test\r\n\r\nbody",
+    )
+
     async def flow():
-        assert (await handler.handle_RCPT(None,None,envelope,"b@example.org",[])).startswith("250")
-        assert (await handler.handle_RCPT(None,None,envelope,"c@example.org",[])).startswith("452")
-        assert (await handler.handle_DATA(None,None,envelope)).startswith("250")
+        assert (
+            await handler.handle_RCPT(None, None, envelope, "b@example.org", [])
+        ).startswith("250")
+        assert (
+            await handler.handle_RCPT(None, None, envelope, "c@example.org", [])
+        ).startswith("452")
+        assert (await handler.handle_DATA(None, None, envelope)).startswith("250")
+
     asyncio.run(flow())
     assert b"X-V4Z00-Route" not in captured[0][4]
 
 
-@pytest.mark.parametrize("failure", [TimeoutError(), smtplib.SMTPAuthenticationError(535,b"synthetic"), ssl.SSLError("synthetic")])
+@pytest.mark.parametrize(
+    "failure",
+    [
+        TimeoutError(),
+        smtplib.SMTPAuthenticationError(535, b"synthetic"),
+        ssl.SSLError("synthetic"),
+    ],
+)
 def test_transient_egress_keeps_mail_queued(tmp_path, text, failure):
-    path=tmp_path/"config.yml"; path.write_text(text)
-    def fail(*args): raise failure
-    handler=Egress(Configuration(path),fail)
-    envelope=SimpleNamespace(mail_from="a@example.org",rcpt_tos=["b@example.org"],original_content=b"Subject: Test\r\n\r\nbody")
-    assert asyncio.run(handler.handle_DATA(None,None,envelope)).startswith("451")
+    path = tmp_path / "config.yml"
+    path.write_text(text)
+
+    def fail(*args):
+        raise failure
+
+    handler = Egress(Configuration(path), fail)
+    envelope = SimpleNamespace(
+        mail_from="a@example.org",
+        rcpt_tos=["b@example.org"],
+        original_content=b"Subject: Test\r\n\r\nbody",
+    )
+    assert asyncio.run(handler.handle_DATA(None, None, envelope)).startswith("451")
 
 
 def test_outgoing_starttls_is_mandatory(config, monkeypatch):
-    connection=MagicMock()
-    smtp=connection.return_value.__enter__.return_value
-    smtp.starttls.side_effect=smtplib.SMTPNotSupportedError("no TLS")
-    monkeypatch.setattr("app.smtp.smtplib.SMTP",connection)
+    connection = MagicMock()
+    smtp = connection.return_value.__enter__.return_value
+    smtp.starttls.side_effect = smtplib.SMTPNotSupportedError("no TLS")
+    monkeypatch.setattr("app.smtp.smtplib.SMTP", connection)
     with pytest.raises(smtplib.SMTPNotSupportedError):
-        deliver(config.profiles[0],config.hostname,"a@example.org","b@example.org",b"body",Tokens())
+        deliver(
+            config.profiles[0],
+            config.hostname,
+            "a@example.org",
+            "b@example.org",
+            b"body",
+            Tokens(),
+        )
     smtp.sendmail.assert_not_called()

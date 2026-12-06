@@ -1,2 +1,4 @@
+target-version = "py311"
+
 [lint]
 select = ["E4", "E9", "F", "B904", "S110", "S506"]
