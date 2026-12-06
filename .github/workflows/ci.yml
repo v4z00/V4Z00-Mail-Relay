@@ -83,7 +83,9 @@ jobs:
           PYTHON
 
       - name: Ruff
-        run: ruff check --isolated --select F,E9 .
+        run: |
+          ruff check .
+          ruff format --check .
 
       - name: pytest
         run: python3 -m pytest -ra
