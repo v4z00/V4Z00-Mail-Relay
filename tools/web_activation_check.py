@@ -5,14 +5,21 @@ import os
 import urllib.request
 from pathlib import Path
 
+from app.api import ADMIN_HEADER, read_admin_token
+
 origin = os.environ["PUBLIC_ORIGIN"]
+admin_token = read_admin_token().decode("ascii")
 
 
 def request(path, body=None):
     req = urllib.request.Request(
         "http://127.0.0.1:8080/api/" + path,
         data=json.dumps(body).encode() if body is not None else None,
-        headers={"Content-Type": "application/json", "Origin": origin},
+        headers={
+            "Content-Type": "application/json",
+            "Origin": origin,
+            ADMIN_HEADER: admin_token,
+        },
     )
     try:
         with urllib.request.urlopen(req, timeout=10) as result:

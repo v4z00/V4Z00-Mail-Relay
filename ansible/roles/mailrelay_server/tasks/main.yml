@@ -12,7 +12,10 @@
       - mailrelay_server_root not in ['/', '/opt', '/srv', '/root']
       - "'..' not in mailrelay_server_root.split('/')"
       - mailrelay_server_public_origin is match('^https?://[A-Za-z0-9.:-]+$')
-      - mailrelay_server_web_bind is match('^[0-9.]+$')
+      - mailrelay_server_web_bind == '127.0.0.1'
+      - >-
+        not mailrelay_server_web_enabled
+        or mailrelay_server_public_origin is match('^(https://|http://(127[.]0[.]0[.]1|localhost)(:[0-9]+)?$)')
       - mailrelay_server_smtp_bind is match('^[0-9.]+$')
       - mailrelay_server_web_port | int >= 1024 and mailrelay_server_web_port | int <= 65535
       - mailrelay_server_smtp_port | int >= 1024 and mailrelay_server_smtp_port | int <= 65535
@@ -86,11 +89,26 @@
       ownership={{ mailrelay_server_management_mode }}, web={{ mailrelay_server_web_enabled }},
       HA={{ mailrelay_server_ha_enabled }}. Apply={{ mailrelay_server_apply }}.
       SMTP certificate/key and provider secrets must already be provisioned under target/secrets.
+      Web requires the operator-provisioned secrets/web/admin_token (UID 11001, mode 0600).
       Standalone .env and mail YAML are retained. VRRP has no quorum/fencing.
 
 - name: Stage and start this application only
   when: mailrelay_server_apply or ansible_check_mode
   block:
+    - name: Check Docker Engine version for loopback port isolation
+      ansible.builtin.command:
+        argv: [docker, version, --format, json]
+      register: mailrelay_server_docker_version
+      changed_when: false
+      when: mailrelay_server_web_enabled and not ansible_check_mode
+
+    - name: Require reliable loopback publishing before enabling web
+      ansible.builtin.assert:
+        that:
+          - (mailrelay_server_docker_version.stdout | from_json).Server.Version.split('.')[0] | int >= 28
+        fail_msg: Docker Engine 28 or later is required when the web service is enabled.
+      when: mailrelay_server_web_enabled and not ansible_check_mode
+
     - name: Create application directories
       ansible.builtin.file:
         path: "{{ mailrelay_server_root }}/{{ item.path }}"
@@ -110,6 +128,27 @@
         - {path: account-ipc, uid: 11004, gid: 11011}
         - {path: secrets, uid: 0, gid: 0, mode: '0711'}
         - {path: secrets/egress, uid: 11004, gid: 11010, mode: '0700'}
+        - {path: secrets/web, uid: 0, gid: 0, mode: '0711'}
+
+    - name: Check web admin token metadata without reading the token
+      ansible.builtin.stat:
+        path: "{{ mailrelay_server_root }}/secrets/web/admin_token"
+        follow: false
+        get_checksum: false
+        get_mime: false
+        get_attributes: false
+      register: mailrelay_server_admin_token_stat
+      when: mailrelay_server_web_enabled and not ansible_check_mode
+
+    - name: Require a private regular web admin token file before deployment
+      ansible.builtin.assert:
+        that:
+          - mailrelay_server_admin_token_stat.stat.isreg | default(false)
+          - mailrelay_server_admin_token_stat.stat.uid == 11001
+          - mailrelay_server_admin_token_stat.stat.mode == '0600'
+          - mailrelay_server_admin_token_stat.stat.size in [64, 65]
+        fail_msg: Provision secrets/web/admin_token owned by UID 11001 with mode 0600 before enabling web.
+      when: mailrelay_server_web_enabled and not ansible_check_mode
 
     - name: Copy application-owned source files
       ansible.builtin.copy:

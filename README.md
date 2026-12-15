@@ -15,12 +15,14 @@ ingress failure. Live OAuth testing is still open.
 
 Choose one configuration owner. In standalone mode, the web UI edits YAML and
 can set or replace mail credentials when the optional provisioner is running.
-In Ansible mode the UI is read-only. A reverse proxy and firewall handle access.
+In Ansible mode the UI is read-only. All admin API access requires the relay's
+own admin token, including when using an authenticated proxy or host loopback.
 
 ## Mandatory security rules: Assume Breach
 
-1. **Separate identities.** The web container has no Docker socket or secret
-   mount. Its Unix-socket jobs accept fixed operations and validate the peer UID.
+1. **Separate identities.** The web container has no Docker socket, SMTP/TLS
+   keys or provider secret mounts. It reads only its own admin token. Its
+   Unix-socket jobs accept fixed operations and validate the peer UID.
    An Ansible UI must run as `ansible-ui`, with a separate `ansible-runner` that
    accepts only allowlisted jobs. Keep SSH keys, agent sockets, Kerberos tickets
    and Vault passwords outside the UI.
@@ -63,7 +65,7 @@ The web UI and provisioner are optional.
 
 | Service | Identity | Access |
 | --- | --- | --- |
-| `web` (optional) | UID 11001 | Drafts/audit; runtime and status read-only; no secrets |
+| `web` (optional) | UID 11001 | Drafts/audit; read-only runtime, status and web admin token |
 | `broker` | UID 11002 | Fixed Unix-socket `activate` job + SHA-256 revision; no network/secrets |
 | `relay` | UID 11003 | Mandatory STARTTLS ingress and server TLS key only |
 | `queue` | Postfix master / Postfix users | Persistent named queue volume; local SMTP only |
@@ -72,11 +74,14 @@ The web UI and provisioner are optional.
 
 The broker activates saved revisions after checking their account bindings.
 Queue and egress listen only inside the relay network namespace. Web traffic
-uses a separate bridge. Limit access with the reverse proxy and firewall.
+uses a separate management bridge with inter-container communication disabled.
+Keep the authenticated reverse proxy on the host's loopback path and apply
+host firewall and, where required, web egress rules.
 
 ## Docker quick start
 
-Use a new dedicated stack directory on a Linux Docker host. Images are built
+Use a new dedicated stack directory on Linux with Docker Engine 28 or later
+for reliable loopback-only port publishing. Images are built
 from this repository; the public source is available on GitHub; no container image or release has been published yet.
 Review and adapt [docker/bootstrap-example.sh](docker/bootstrap-example.sh).
 It uses non-secret SMTP environment settings to generate operator policy and an
@@ -91,14 +96,33 @@ sudo sh docker/bootstrap-example.sh
 sudo install -o 11004 -g 11010 -m 0600 /secure/smtp-password secrets/egress/smtp_password
 sudo install -o 11003 -g 11010 -m 0600 /secure/smtp.key secrets/smtp.key
 sudo install -o 11003 -g 11010 -m 0600 /secure/smtp.crt secrets/smtp.crt
+sudo install -o 11001 -g 11011 -m 0600 /secure/relay-admin-token secrets/web/admin_token
 docker compose --profile web up -d --build --wait
 ```
 
-Defaults bind web port 8080 and SMTP port 1587 to host loopback. Place the web
-service behind an authenticated reverse proxy and firewall before remote access.
-Set `PUBLIC_ORIGIN` to the browser-facing origin. Configure only actual proxy
-source CIDRs for attribution; the proxy must overwrite `X-Remote-User` and strip
-credentials/cookies before forwarding. Omit `--profile web` to omit the UI.
+The web port always publishes to `127.0.0.1`; `WEB_PORT` selects the port
+(default 8080). SMTP defaults to loopback port 1587. For remote web access,
+use an authenticated HTTPS reverse proxy and firewall. Set `PUBLIC_ORIGIN` to
+the browser-facing origin. Use a proxy authentication scheme independent of the
+relay admin token. Forward the client's `X-Mailrelay-Admin-Token` header;
+never add it at the proxy or log it. Strip proxy authentication headers and
+cookies before forwarding unless independently required. For audit attribution,
+configure only actual proxy source CIDRs in `TRUSTED_PROXY_CIDRS` and overwrite
+`X-Remote-User` with the authenticated proxy identity. This header grants no access.
+
+Generate a distinct random 32-byte value in your password manager or secret
+management workflow and encode it as 64 lowercase hexadecimal characters
+(an optional final newline is accepted). Store it in the owner-only file shown
+above. Existing stacks need a root-owned `secrets/web` directory (mode `0711`)
+before enabling the updated web service. Replace the token file atomically for
+rotation; requests using the old value then fail. Omit `--profile web` to omit the UI.
+
+Enter the token in the UI after the proxy login. The UI holds it in tab memory
+until locking or reload. API clients supply the token header for reads, including
+status and exports, and mutations. Mutations still require the configured Origin
+and JSON. Only the login shell, static assets and minimal `/health` probe are
+public over the app listener. The container healthcheck separately validates the
+token file. Missing or invalid token configuration keeps the API closed.
 When disabling an already running UI, also run `docker compose stop web`.
 Use `WEB_READ_ONLY=true` for standalone read-only viewing;
 `MANAGEMENT_MODE=ansible` enforces read-only behavior in both API and broker.
@@ -126,7 +150,9 @@ profile. Their credentials remain operator-provisioned.
 The [deployment role](ansible/roles/mailrelay_server/) accepts `mailrelay_server_configuration`
 and `mailrelay_server_accounts` without secret values. Provision TLS files for UID 11003
 and outbound native files for UID 11004 separately through a protected Ansible
-`no_log: true`, `diff: false` workflow. Set `mailrelay_server_apply: true` and an explicit
+`no_log: true`, `diff: false` workflow. When web is enabled, pre-provision
+the admin token file for UID 11001 as above; the role checks its metadata without
+reading it. Set `mailrelay_server_apply: true` and an explicit
 `--limit` after reviewing the plan. The role prevents implicit ownership changes.
 [Private migration export](tools/migration.py) creates a reviewable plan and does
 not switch existing client systems. Client rollout remains guarded until accepted.

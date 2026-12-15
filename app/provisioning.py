@@ -4,12 +4,14 @@ There is deliberately no credential-read operation.
 """
 
 import fcntl
+from itertools import islice
 import json
 import logging
 import os
 from pathlib import Path
 import re
 import socket
+import stat
 import struct
 import threading
 import time
@@ -17,13 +19,22 @@ import uuid
 
 from pydantic import Field, SecretStr
 import yaml
-from .config import Model, Profile
-from .bindings import Account, resolve_account, profile_digest
+from .config import Model, Profile, parse
+from .bindings import (
+    GENERATED_CREDENTIAL,
+    Account,
+    generated_credential,
+    resolve_account,
+    profile_digest,
+)
+from .broker import read_draft
 from .store import atomic_write
 
 log = logging.getLogger(__name__)
 
 MAX_REQUEST = 131072
+UNSAVED_GRACE = 24 * 60 * 60
+CLEANUP_BATCH = 32
 METADATA_FIELDS = set(Profile.model_fields) - {"secret_file", "binding_version"}
 CONNECTION_FIELDS = (
     "kind",
@@ -152,6 +163,9 @@ def set_account(
                 raise Rejected("credential_policy_conflict")
         else:
             if supplied:
+                claims = policy / "unactivated-credentials"
+                if claims.is_symlink():
+                    raise Rejected("storage_unavailable")
                 directory = os.open(
                     secrets, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
                 )
@@ -163,6 +177,10 @@ def set_account(
                         dir_fd=directory,
                     )
                     with os.fdopen(fd, "w") as stream:
+                        # Record provenance before writing any credential value.
+                        atomic_write(
+                            claims / filename, str(os.fstat(stream.fileno()).st_ino)
+                        )
                         stream.write(body.secret.get_secret_value())
                         stream.flush()
                         os.fsync(stream.fileno())
@@ -179,6 +197,11 @@ def set_account(
                     {"previous": previous.model_dump(), "new": candidate.model_dump()}
                 ),
             )
+        if not supplied and (filename := generated_credential(candidate)):
+            claim = policy / "unactivated-credentials" / filename
+            if claim.is_file() and not claim.is_symlink():
+                # Another account version now references it in an unsaved draft.
+                os.utime(claim, None, follow_symlinks=False)
         return {
             "ok": True,
             "account": account.model_dump(),
@@ -192,65 +215,159 @@ def retire_replaced(config, policy=Path("/policy"), secrets=Path("/run/secrets")
     """
     policy = Path(policy)
     secrets = Path(secrets)
-    active = {p.id: p for p in config.profiles}
-    active_files = {p.secret_file for p in config.profiles}
-    pending = policy / "pending-replacements"
-    if not pending.exists():
-        return
-    retired = policy / "retired-accounts"
-    retired.mkdir(exist_ok=True, mode=0o750)
     with (policy / "provision.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        for record in pending.glob("*.json"):
+        pending = policy / "pending-replacements"
+        if not pending.is_symlink():
+            _retire_replaced(
+                config, config.profiles, policy, secrets, pending.glob("*.json")
+            )
+
+
+def _retire_replaced(config, protected, policy, secrets, records):
+    active = {p.id: p for p in config.profiles}
+    protected_files = {p.secret_file for p in protected}
+    retired = policy / "retired-accounts"
+    for record in records:
+        if (
+            record.is_symlink()
+            or not re.fullmatch(r"[0-9a-f]{64}\.json", record.name)
+            or not record.is_file()
+            or record.stat().st_size > 16384
+        ):
+            continue
+        data = json.loads(record.read_text())
+        previous = Profile.model_validate(data["previous"])
+        new = Profile.model_validate(data["new"])
+        if previous.id != new.id:
+            raise ValueError("Invalid replacement record")
+        if previous in protected or (
+            active.get(new.id) != new
+            and not (retired / (profile_digest(new) + ".txt")).exists()
+        ):
+            continue
+        atomic_write(retired / (profile_digest(previous) + ".txt"), "retired\n")
+        filename = generated_credential(previous)
+        if filename and previous.secret_file not in protected_files:
+            directory = os.open(secrets, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                _remove_credential(policy, directory, filename)
+            finally:
+                os.close(directory)
+        record.unlink()
+
+
+def _remove_credential(policy, directory, filename):
+    # Block every metadata version referring to this file, including old browser
+    # drafts, before unlinking. Retry safely if the worker stops between writes.
+    atomic_write(policy / "retired-credentials" / filename, "retired\n")
+    policy_fd = os.open(policy, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(policy_fd)
+    finally:
+        os.close(policy_fd)
+    try:
+        os.unlink(filename, dir_fd=directory)
+    except FileNotFoundError:
+        pass
+    os.fsync(directory)
+
+
+def _cleanup_batches(folder):
+    while True:
+        if folder.is_dir() and not folder.is_symlink():
+            with os.scandir(folder) as entries:
+                while batch := list(islice(entries, CLEANUP_BATCH)):
+                    yield [Path(entry.path) for entry in batch]
+        yield []
+
+
+def _expire_abandoned(batch, protected, runtime, policy, secrets, cutoff):
+    if not batch:
+        return
+    protected_files = {p.secret_file for p in protected}
+    directory = os.open(secrets, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for claim in batch:
+            name = claim.name
             if (
-                record.is_symlink()
-                or not re.fullmatch("[0-9a-f]{64}.json", record.name)
-                or record.stat().st_size > 16384
+                not GENERATED_CREDENTIAL.fullmatch(name)
+                or "/run/secrets/" + name in protected_files
             ):
                 continue
-            data = json.loads(record.read_text())
-            previous = Profile.model_validate(data["previous"])
-            new = Profile.model_validate(data["new"])
-            if previous.id != new.id:
-                raise ValueError("Invalid replacement record")
+            if os.path.lexists(runtime / ("activated-" + name)):
+                claim.unlink(missing_ok=True)
+                continue
+            # stat afresh; another provision request may have renewed the lease
+            # since this directory batch was enumerated.
+            try:
+                info = claim.lstat()
+            except FileNotFoundError:
+                continue
             if (
-                active.get(new.id) != new
-                and not (retired / (profile_digest(new) + ".txt")).exists()
+                not stat.S_ISREG(info.st_mode)
+                or info.st_size > 32
+                or info.st_mtime > cutoff
             ):
                 continue
-            atomic_write(retired / (profile_digest(previous) + ".txt"), "retired\n")
-            filename = Path(previous.secret_file).name
+            try:
+                native = os.stat(name, dir_fd=directory, follow_symlinks=False)
+            except FileNotFoundError:
+                claim.unlink()
+                continue
             if (
-                previous.secret_file not in active_files
-                and previous.binding_version
-                and re.fullmatch(
-                    "gui_" + re.escape(previous.id) + "_[0-9a-f]{32}", filename
-                )
+                stat.S_ISREG(native.st_mode)
+                and native.st_nlink == 1
+                and native.st_uid == os.geteuid()
+                and stat.S_IMODE(native.st_mode) == 0o600
+                and claim.read_text() == str(native.st_ino)
             ):
-                dead_credentials = policy / "retired-credentials"
-                dead_credentials.mkdir(exist_ok=True, mode=0o750)
-                atomic_write(dead_credentials / filename, "retired\n")
-                (secrets / filename).unlink(missing_ok=True)
-                directory = os.open(
-                    secrets, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-                )
-                try:
-                    os.fsync(directory)
-                finally:
-                    os.close(directory)
-            record.unlink()
+                _remove_credential(policy, directory, name)
+                claim.unlink()
+    finally:
+        os.close(directory)
+
+
+def maintain_credentials(runtime, draft, policy, secrets, abandoned, replacements):
+    # Lock order matches the ordinary activation/save paths. Fail closed if a
+    # mount or either configuration is missing, unreadable or invalid.
+    with (
+        (runtime / "activation.lock").open("rb") as activation_lock,
+        (draft.parent / ".lock").open("rb") as draft_lock,
+        (policy / "provision.lock").open("a") as provision_lock,
+    ):
+        for lock in (activation_lock, draft_lock, provision_lock):
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        active = parse(read_draft(runtime / "active.yml"))
+        saved = parse(read_draft(draft))
+        protected = active.profiles + saved.profiles
+        _expire_abandoned(
+            next(abandoned),
+            protected,
+            runtime,
+            policy,
+            secrets,
+            time.time() - UNSAVED_GRACE,
+        )
+        _retire_replaced(active, protected, policy, secrets, next(replacements))
 
 
 def retirement_loop():
-    from .config import parse
-
+    policy = Path("/policy")
+    abandoned = _cleanup_batches(policy / "unactivated-credentials")
+    replacements = _cleanup_batches(policy / "pending-replacements")
     while True:
         try:
-            with Path("/runtime/activation.lock").open("rb") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX)
-                retire_replaced(parse(Path("/runtime/active.yml").read_text()))
+            maintain_credentials(
+                Path("/runtime"),
+                Path("/drafts/config/draft.yml"),
+                policy,
+                Path("/run/secrets"),
+                abandoned,
+                replacements,
+            )
         except Exception:
-            log.debug("Could not check for replaced credentials to retire")
+            log.debug("Could not maintain managed credentials")
         time.sleep(2)
 
 

@@ -36,6 +36,14 @@
     - name: Verify local web endpoint
       ansible.builtin.uri:
         url: http://127.0.0.1:18080/health
+        use_proxy: false
+        return_content: false
+    - name: Verify loopback cannot read the admin API without a token
+      ansible.builtin.uri:
+        url: http://127.0.0.1:18080/api/config
+        use_proxy: false
+        follow_redirects: none
+        status_code: 401
         return_content: false
     - name: Single explicitly authorized mail and persistent queue check
       when: mailrelay_send_test | default(false) | bool and inventory_hostname == mailrelay_send_on

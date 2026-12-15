@@ -8,7 +8,7 @@ import socket
 import stat
 import struct
 from pathlib import Path
-from .bindings import PolicyResolver
+from .bindings import GENERATED_CREDENTIAL, PolicyResolver
 from .config import parse, dump, revision
 from .store import atomic_write
 
@@ -50,9 +50,27 @@ def activate(request, draft, active, bindings, management):
     text = read_draft(draft)
     if revision(text) != request["revision"]:
         raise ValueError("Stale revision")
-    canonical = dump(bindings.check(parse(text)))
-    atomic_write(Path(active), canonical)
-    return {"ok": True, "revision": revision(canonical)}
+    config = bindings.check(parse(text))
+    return {"ok": True, "revision": publish(config, Path(active), management)}
+
+
+def publish(config, active, management):
+    # Record before publishing: a crash may keep an unused credential, but
+    # cannot leave a successfully activated credential eligible for expiry.
+    if management == "standalone":
+        for profile in config.profiles:
+            filename = Path(profile.secret_file).name
+            if (
+                profile.secret_file != "/run/secrets/" + filename
+                or not GENERATED_CREDENTIAL.fullmatch(filename)
+            ):
+                continue
+            marker = active.parent / ("activated-" + filename)
+            if not marker.is_file():
+                atomic_write(marker, "activated\n")
+    canonical = dump(config)
+    atomic_write(active, canonical)
+    return revision(canonical)
 
 
 def client(digest):
@@ -73,13 +91,17 @@ def main():
         raise SystemExit("Invalid management mode")
     bindings = PolicyResolver(allow_versions=mode == "standalone")
     active = Path("/runtime/active.yml")
-    # Operator bootstrap is never supplied by the UI. Fail closed on invalid policy.
-    if mode == "ansible" or not active.exists():
-        atomic_write(
-            active, dump(bindings.check(parse(Path("/managed/active.yml").read_text())))
-        )
     activation_lock = active.parent / "activation.lock"
     activation_lock.touch(mode=0o640, exist_ok=True)
+    # Operator bootstrap is never supplied by the UI. Fail closed on invalid policy.
+    with activation_lock.open("rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if mode == "ansible" or not active.exists():
+            publish(
+                bindings.check(parse(Path("/managed/active.yml").read_text())),
+                active,
+                mode,
+            )
     path = Path("/ipc/activate.sock")
     path.unlink(missing_ok=True)
     with socket.socket(socket.AF_UNIX) as server:

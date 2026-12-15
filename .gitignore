@@ -15,3 +15,8 @@ ARBEITSSTAND.md
 /pilot-state/
 
 account-ipc/
+managed/
+.plan-key
+keepalived.conf*
+!examples/keepalived.conf
+!ansible/roles/mailrelay_server/templates/keepalived.conf.j2

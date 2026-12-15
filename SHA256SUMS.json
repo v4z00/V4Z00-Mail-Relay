@@ -14,7 +14,7 @@
     },
     ".githooks/staging_manifest.py": {
       "mode": "0644",
-      "sha256": "f93e891dbe2df8c1c8e2939dd1ce8990050b9a95a4c93cf0fa4db6a3687eddae"
+      "sha256": "d7a9ce5655234a0795876ca0c013c0c881be7f917c1b4b4523d8a0d828c33aff"
     },
     ".github/CODEOWNERS": {
       "mode": "0644",
@@ -30,15 +30,15 @@
     },
     ".gitignore": {
       "mode": "0644",
-      "sha256": "765c2e8f7ea678c359ed758197dc503a95b50bfa21eeeb679cce7d744ae85ce4"
+      "sha256": "cb3c9f8c827c6903c72856584d6f23cb7d6b585b4cee2b6a145880f94cce3756"
     },
     "ARCHITECTURE.de.md": {
       "mode": "0644",
-      "sha256": "dc22704d42f3421d058a7d327f0adc0955aee95098497e48e6e1d9fa477f9004"
+      "sha256": "6d7a6bdbc276cbea00158b34f9193b13b21c8b8806899fc0931acfc7419fa452"
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "e02a989d12a249ed8babbdc8a1141073850a532829cee67186d949d3acb46922"
+      "sha256": "252a0e04d76db3e85cdae50c73b9d8fdb53fdab4d4c6c7975f69fbe378fa6681"
     },
     "Dockerfile": {
       "mode": "0644",
@@ -46,7 +46,7 @@
     },
     "Dockerfile.dockerignore": {
       "mode": "0644",
-      "sha256": "68c4b823afda7511433b09dfe3779e082b393b22a93c8d3f274d6744c7859791"
+      "sha256": "327030c80efb5a4ad00513c7c3075af31140d3cd2348d0098463030ddc064632"
     },
     "LICENSE": {
       "mode": "0644",
@@ -58,11 +58,11 @@
     },
     "README.de.md": {
       "mode": "0644",
-      "sha256": "fc736b35602251596c981da2692f5d08f498f41760fbd22a0ff9f17d1ac331ed"
+      "sha256": "6e9fa8c4e8ed4b43fc6f20321b98a7d4a0ee1707344e2df569f9f8738396d4d1"
     },
     "README.md": {
       "mode": "0644",
-      "sha256": "98e659d1b1bda82434898a215d33588f0058e7aae0ec7e3a71b343f6e0c4eb21"
+      "sha256": "3608dd9591eb6198d161956ffe4c98ba09c5b3292e736a524580457017414d42"
     },
     "SECURITY.md": {
       "mode": "0644",
@@ -86,7 +86,7 @@
     },
     "ansible/pilot-test.yml": {
       "mode": "0644",
-      "sha256": "c1cb098bad498cde6612bffbe0d60f0ac3a7606a5c92ba56568475a7ad4a8fa3"
+      "sha256": "6c858002278bc12cd52537dd65edb700748bdacf95088e00e8cac5bed6df82e1"
     },
     "ansible/pilot.yml": {
       "mode": "0644",
@@ -110,11 +110,11 @@
     },
     "ansible/roles/mailrelay_server/tasks/main.yml": {
       "mode": "0644",
-      "sha256": "94e19b21d8ac9c3234b3091ddb76e548dc11848e87c5b1c20cb3315d177ad8a6"
+      "sha256": "6bf166918999cc92072cbc6167014cff6e08242f8bb7188938ff4f0e8a6130b7"
     },
     "ansible/roles/mailrelay_server/templates/environment.j2": {
       "mode": "0644",
-      "sha256": "34077589ffa00b6303e5edede56d7d894394eb08b6b3b751f68592fe21bb204b"
+      "sha256": "6c269589e0a2abbef9cdf4c27086688e5c4cc1a5136a5fd7be03bf9b8fbb93d8"
     },
     "ansible/roles/mailrelay_server/templates/keepalived.conf.j2": {
       "mode": "0644",
@@ -126,7 +126,7 @@
     },
     "app/api.py": {
       "mode": "0644",
-      "sha256": "af9a061750a0a41474e751a2bb9729374a03b36390df210e6af9051da2c4d324"
+      "sha256": "f5bd48b0f05a29eb36519cbcf8ff06b08ae0591ca87c019fb67589c47e7e68b2"
     },
     "app/audit.py": {
       "mode": "0644",
@@ -134,11 +134,11 @@
     },
     "app/bindings.py": {
       "mode": "0644",
-      "sha256": "c89190d446992247038b4d547c6074afc40d9f5d513abbac4cdda5699ad819f4"
+      "sha256": "29d201ecab2ca015b26b89c47ae68d27e79ab586150a85531fb472e29aff293c"
     },
     "app/broker.py": {
       "mode": "0644",
-      "sha256": "ea970fe7bfccea3fd806e752298c536b79e836fe58fc08f0c2017a3789dbbc67"
+      "sha256": "103ee01b3c05d61ada53f7391ee159d2c2c2f2155a114cf72080f03df36408b3"
     },
     "app/bundle.py": {
       "mode": "0644",
@@ -154,7 +154,7 @@
     },
     "app/provisioning.py": {
       "mode": "0644",
-      "sha256": "5f7ead0884956809648b04a40a2b922a27bc283c3d5d736bdc79bf77fe595250"
+      "sha256": "65579cf79ff148635c1677eaff4ab253b168336fc9e15c5315426c37f0bb9ebd"
     },
     "app/smtp.py": {
       "mode": "0644",
@@ -162,7 +162,7 @@
     },
     "app/static/app.js": {
       "mode": "0644",
-      "sha256": "65d897d7362dd077bca903e960f2d5943e1986208489701db46881f591e2fdfa"
+      "sha256": "ddc607da3b400bbc38a77841b8b01bc79748f1804aa1f4af00da22631db7eb69"
     },
     "app/static/i18n.js": {
       "mode": "0644",
@@ -170,15 +170,15 @@
     },
     "app/static/index.html": {
       "mode": "0644",
-      "sha256": "f09b087c9752decdf72f7ad1b7ceef613b2d1429a56012a257419846141a3fcd"
+      "sha256": "691fb40c3d637ee10bb5ab7e61ef9c51953206ebecfaf04de669da7c67cd2fd4"
     },
     "app/static/locales/de.json": {
       "mode": "0644",
-      "sha256": "482dd471c75e952c70d52543f42befabb6ccc5d9984774778ba59aabb144505c"
+      "sha256": "a425a1952d0442be344ebeb8f33b6eae569718c4f523f1b22a399a2cbb0e5fdc"
     },
     "app/static/locales/en.json": {
       "mode": "0644",
-      "sha256": "dc364cd490e400584e9cbd054983a728bd4abc1e69c1c0c6d6e6195fa44e63d2"
+      "sha256": "5122e0b9205989987db0843211d384514f39b7485d047341bd698411929f7ddd"
     },
     "app/static/locales/index.json": {
       "mode": "0644",
@@ -186,15 +186,15 @@
     },
     "app/static/setup.js": {
       "mode": "0644",
-      "sha256": "b4c44c4a0e1226c93fb6ca347db60d06ca3ad99f7b8b9c1467a3c2f134b47fae"
+      "sha256": "fab0f1ffbe54aab3bad598fc3ef2a714de47a36f80d9972383275db8bc832498"
     },
     "app/static/style.css": {
       "mode": "0644",
-      "sha256": "4cab43cbe95dcfc9f8507609cc9003217fc4909e8a85631a4177e0027ac57667"
+      "sha256": "7807a0a8ca88ddda9be8b0df99548377b691451ff99b85ae3b7efc9e9f1059f2"
     },
     "app/store.py": {
       "mode": "0644",
-      "sha256": "3ac92705ebeb5a81243f0c18881a406e3948fd25e3ac4a86ccac8331ea87b4e2"
+      "sha256": "6832e1947193fcfb68f4e0e735c6e7c4838f23b7885dfadda97a118e74eb1e78"
     },
     "app/validate_operator.py": {
       "mode": "0644",
@@ -210,7 +210,7 @@
     },
     "compose.yml": {
       "mode": "0644",
-      "sha256": "1fef623f97ce1e45d32b9862e6148a488dfe15740ba259776ab2a855d4b7f18a"
+      "sha256": "4177804943e228186797c0989fb9204aa509c15a7e6213b25b46034a6d41187d"
     },
     "controller-addon.json": {
       "mode": "0644",
@@ -218,7 +218,7 @@
     },
     "docker/bootstrap-example.sh": {
       "mode": "0755",
-      "sha256": "fef160ecaca661e0cb3f744717996a2897989ad3664e33c4f5a2638d55a026ae"
+      "sha256": "cfdc87d8faedaadacd3bd6376c290c0566b0c9791e8662c3531a1bfd880691f6"
     },
     "docker/check-relay.sh": {
       "mode": "0644",
@@ -230,7 +230,7 @@
     },
     "docker/keepalived.Dockerfile.dockerignore": {
       "mode": "0644",
-      "sha256": "68c4b823afda7511433b09dfe3779e082b393b22a93c8d3f274d6744c7859791"
+      "sha256": "327030c80efb5a4ad00513c7c3075af31140d3cd2348d0098463030ddc064632"
     },
     "docker/main.cf": {
       "mode": "0644",
@@ -250,7 +250,7 @@
     },
     "examples/environment.example": {
       "mode": "0644",
-      "sha256": "8fb35a0978f8d2478ed70173f5c0155f866c487ac7b9b0f98c7e42a6d3affa6d"
+      "sha256": "490e3883393ca0a10e1cf50d625eb38fd4f760b9cfaa2e282d5e26d7a6c46bda"
     },
     "examples/keepalived.conf": {
       "mode": "0644",
@@ -266,7 +266,7 @@
     },
     "integration/mail-relay.md": {
       "mode": "0644",
-      "sha256": "0878392584fdeb3437fac87ebf9cb97005f109fc6708c01f7da5e2f5dd372b1d"
+      "sha256": "255d451b2a7f6480a48ea572244163cba15d8c5e81770fe75ae3b579e353cda5"
     },
     "integration/mail-relay.sh": {
       "mode": "0755",
@@ -286,19 +286,19 @@
     },
     "tests/conftest.py": {
       "mode": "0644",
-      "sha256": "288e9f97343f5a7385bd9c5af9000b6a9fd6395fba2fa727fb59a4b4483da401"
+      "sha256": "8938f10915d9c723cd78d64c273909495e0277cfb12ac929c07c4a911f606ae2"
     },
     "tests/i18n.test.cjs": {
       "mode": "0644",
-      "sha256": "3899e6e301798862a3ace58825d2f8a36d53c8c745aba5ceca15b3a38ea9d47e"
+      "sha256": "cd73ee563ce4d111356f66fc84cf3488207230cbd8a2e2b7f620192ba7cd96f1"
     },
     "tests/test_api.py": {
       "mode": "0644",
-      "sha256": "98f470ae0d064f99747acfd26eeb19343e872a2ab18feff370bbdb0735fc0f75"
+      "sha256": "1f84e739fbc49f4ccda93707ab240d77cbef28dc908844be908483a7b56ebdef"
     },
     "tests/test_assume_breach.py": {
       "mode": "0644",
-      "sha256": "fae479b8e5b262767015c858784f71e57d7ae932118c9b9d60685375bb574905"
+      "sha256": "a0c84bd268fff1615a9f1f94668978569f34b037404aa4d18e2c957e6c213e9f"
     },
     "tests/test_broker.py": {
       "mode": "0644",
@@ -306,7 +306,7 @@
     },
     "tests/test_bundle_migration.py": {
       "mode": "0644",
-      "sha256": "03c62e0bc8e16d73951082ebe256643bdc6f4d8e12439ad4cd239c8c5e939c67"
+      "sha256": "6c8956feac73a6f87e7c61502eca9ea46e99e4f0e5f16fe869b14d2d8ffa7a7a"
     },
     "tests/test_config.py": {
       "mode": "0644",
@@ -318,7 +318,7 @@
     },
     "tests/test_language_contract.py": {
       "mode": "0644",
-      "sha256": "1748aee4aa8fbf62cd258077c7ee1e34aa861fa060c5432e8e9111f69a1aaaf1"
+      "sha256": "f868f57429c53735555f8717c591330512b3e7457517602ce97ae7b0d2f56385"
     },
     "tests/test_oauth_sync.py": {
       "mode": "0644",
@@ -326,11 +326,11 @@
     },
     "tests/test_packaging.py": {
       "mode": "0644",
-      "sha256": "0d8792978e12eb83120f1d4a001db9c6dbf6f417e88102af0e5d3499ae63c60f"
+      "sha256": "cddf518190d19263657c656741fe7508266d04e6e24929acb1365bdbb0e26a8c"
     },
     "tests/test_provisioning.py": {
       "mode": "0644",
-      "sha256": "4c3c83c94552dc06439432eff67ff85338a4bf3a7db8ea15980fdd3d310a59bd"
+      "sha256": "bd016a20cfcfedfdbc6154162728afca3e7712edb4eff149134e4b43c2698fde"
     },
     "tests/test_smtp.py": {
       "mode": "0644",
@@ -338,7 +338,7 @@
     },
     "tools/bootstrap.py": {
       "mode": "0644",
-      "sha256": "f8db6e4a4fb29a97066bc07547fa2bdf4b5b9a5193f40cb864a0345f0c56d8b3"
+      "sha256": "b4f93f0edc6e7751d0524374aa968ed61b706fee2d4640cf15c9333345d632ec"
     },
     "tools/docker_boundary_check.py": {
       "mode": "0644",
@@ -346,7 +346,7 @@
     },
     "tools/migration.py": {
       "mode": "0644",
-      "sha256": "2b2a0f24ddff5cb412f8b75ebb55e4f1e1ffeb15da6651526e025c942a9da027"
+      "sha256": "b95bedd8b54379ce68a3053421994ccf4bed1b12d77fbeaf3b395947443231af"
     },
     "tools/pilot_message.py": {
       "mode": "0644",
@@ -358,7 +358,7 @@
     },
     "tools/web_activation_check.py": {
       "mode": "0644",
-      "sha256": "b5ec307bf0d9f5352ff545344fb61b1103b729486eba4cd7d4065f87ccdd0116"
+      "sha256": "000778fc6b881ebdba3027b9833910697b4b524cca6d05e69a47a7c9dadb07ac"
     }
   },
   "profile": "MailRelay",

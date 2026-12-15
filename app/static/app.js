@@ -2,17 +2,83 @@
 const $ = id => document.getElementById(id);
 const i18n = window.MailrelayI18n;
 const t = (key, parameters) => i18n.t(key, parameters);
-const state = {page:"overview", config:null, yaml:"", revision:"", active:"", dirty:false, yamlDirty:false, readonly:false, status:null};
+const initialState = {page:"overview", config:null, yaml:"", revision:"", active:"", dirty:false, yamlDirty:false, readonly:false, status:null};
+let state = {...initialState};
+let adminToken = "";
+let adminSession = 0;
 function pageTitles(){return {overview:[t("ui.overview"),t("ui.system_mail_in_one_place_with_clear_rules_and_a_traceable_change_history")],hosts:[t("ui.hosts"),t("ui.choose_which_systems_may_send_mail_and_which_sender_address_they_use")],profiles:[t("ui.delivery_profiles"),t("ui.manage_central_delivery_through_microsoft_365_or_an_smtp_provider")],yaml:[t("ui.yaml_configuration"),t("ui.the_same_configuration_as_the_forms_validate_save_and_explicitly_activate_a_revision")],history:[t("ui.change_log"),t("ui.see_who_changed_what_and_when_the_latest_200_entries")],setup:[t("ui.setup"),t("ui.docker_smtp_and_ansible_essential_setup_steps")]};}
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
 function button(text,fn,cls=""){const node=el("button",text,cls);node.type="button";node.onclick=()=>Promise.resolve().then(fn).catch(error=>notice(error.message,true));return node;}
 function notice(text,error=false){$("notice").textContent=text;$("notice").className=error?"failure":"";$("notice").hidden=false;}
-async function api(path,body){const response=await fetch("/api/"+path,{method:body===undefined?"GET":"POST",headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});let result;try{result=await response.json();}catch{throw new Error(t("ui.cannot_read_the_server_response"));}if(!response.ok){const key="error."+(result.error_code||"request_failed");const translated=t(key);throw new Error(translated===key?t("error.request_failed"):translated);}return result;}
+async function api(path, body, asBlob = false) {
+  if (!adminToken) throw new Error(t("error.admin_auth_required"));
+  const session = adminSession;
+  const headers = {"X-Mailrelay-Admin-Token": adminToken};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  let response;
+  try {
+    response = await fetch("/api/" + path, {
+      method: body === undefined ? "GET" : "POST",
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      redirect: "error",
+    });
+  } catch { throw new Error(t("error.request_failed")); }
+  let result;
+  try { result = await (response.ok && asBlob ? response.blob() : response.json()); }
+  catch { throw new Error(t("ui.cannot_read_the_server_response")); }
+  if (session !== adminSession) throw new Error(t("error.admin_auth_required"));
+  if (!response.ok) {
+    const key = "error." + (result.error_code || "request_failed");
+    const translated = t(key);
+    const message = translated === key ? t("error.request_failed") : translated;
+    if (["admin_auth_required", "admin_auth_unavailable"].includes(result.error_code)) {
+      lockAdmin(message);
+    }
+    throw new Error(message);
+  }
+  return result;
+}
+
+function lockAdmin(error = "") {
+  adminToken = "";
+  adminSession++;
+  state = {...initialState};
+  if ($("dialog").open) $("dialog").close();
+  $("content").replaceChildren();
+  $("identity").textContent = "";
+  $("avatar").textContent = "";
+  $("revision").textContent = "";
+  $("notice").textContent = "";
+  $("notice").hidden = true;
+  $("shell").hidden = true;
+  $("admin-error").textContent = error;
+  $("admin-access").hidden = false;
+  $("admin-token").focus();
+}
+
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = el("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 function writable(node){node.disabled=state.readonly;return node;}
 function markDirty(){state.dirty=true;updateActions();}
 function updateActions(){$("save").disabled=state.readonly||!state.config||!state.dirty;$("activate").disabled=!state.activationAvailable||state.readonly||!state.config||state.dirty||state.revision===state.active;$("revision").textContent=state.dirty?t("ui.unsaved_changes"):t("ui.draft")+state.revision.slice(0,10);}
 async function loadConfig(){const data=await api("config");state.config=data.config;state.yaml=data.draft.yaml;state.revision=data.draft.revision;state.active=data.active_revision;state.readonly=data.read_only;state.activationAvailable=data.activation_available;state.accountEditingAvailable=data.account_editing_available;state.sourceType=data.source_type;state.source=t("source."+data.source_type);state.dirty=false;state.yamlDirty=false;updateOwnership();updateActions();}
-async function enter(){state.identity=await api("me");updateIdentity();$("shell").hidden=false;await loadConfig();await refreshStatus();await render();}
+async function enter(){
+  state.identity=await api("me");
+  updateIdentity();
+  await loadConfig();
+  await refreshStatus();
+  if (!adminToken) return;
+  await render();
+  $("admin-access").hidden=true;
+  $("shell").hidden=false;
+}
 async function refreshStatus(){try{state.status=await api("status");}catch{return;}if(state.page==="overview")renderOverview();}
 function panel(title,description,action){const box=el("section",undefined,"panel");const head=el("div",undefined,"panel-head"),copy=el("div");copy.append(el("h2",title));if(description)copy.append(el("p",description));head.append(copy);if(action)head.append(action);box.append(head);return box;}
 function row(label,value){const node=el("div",undefined,"info-row");node.append(el("span",label),el("strong",value));return node;}
@@ -59,14 +125,33 @@ async function editProfile(index){
   });
 }
 
-function renderYaml(){const box=panel(t("ui.configuration_file"),state.readonly?t("ui.read_only_view_of_the_authoritative_yaml"):t("ui.forms_and_the_editor_use_the_same_schema"));const editor=el("textarea",undefined,"yaml-editor");editor.value=state.yaml;editor.readOnly=state.readonly;editor.spellcheck=false;editor.setAttribute("aria-label",t("ui.yaml_configuration"));editor.oninput=()=>{state.yaml=editor.value;state.yamlDirty=true;markDirty();};const tools=el("div",undefined,"yaml-tools");tools.append(writable(button(t("ui.validate_yaml"),async()=>{await syncYaml();editor.value=state.yaml;notice(t("ui.yaml_is_valid_save_the_draft_activation_remains_subject_to_the_security_boundary"));})),button(t("ui.download_yaml"),()=>{const url=URL.createObjectURL(new Blob([state.yaml],{type:"application/yaml"}));const a=el("a");a.href=url;a.download="mailrelay.yml";a.click();URL.revokeObjectURL(url);}));tools.append(button(t("ui.separate_yaml_files"),()=>{if(state.dirty)throw new Error(t("ui.save_the_draft_first"));const link=el("a");link.href="/api/bundle";link.download="mailrelay-config.zip";link.click();}));box.append(editor,tools);$("content").append(box);}
+function renderYaml(){const box=panel(t("ui.configuration_file"),state.readonly?t("ui.read_only_view_of_the_authoritative_yaml"):t("ui.forms_and_the_editor_use_the_same_schema"));const editor=el("textarea",undefined,"yaml-editor");editor.value=state.yaml;editor.readOnly=state.readonly;editor.spellcheck=false;editor.setAttribute("aria-label",t("ui.yaml_configuration"));editor.oninput=()=>{state.yaml=editor.value;state.yamlDirty=true;markDirty();};const tools=el("div",undefined,"yaml-tools");tools.append(writable(button(t("ui.validate_yaml"),async()=>{await syncYaml();editor.value=state.yaml;notice(t("ui.yaml_is_valid_save_the_draft_activation_remains_subject_to_the_security_boundary"));})),button(t("ui.download_yaml"),()=>download(new Blob([state.yaml],{type:"application/yaml"}),"mailrelay.yml")));tools.append(button(t("ui.separate_yaml_files"),async()=>{if(state.dirty)throw new Error(t("ui.save_the_draft_first"));download(await api("bundle",undefined,true),"mailrelay-config.zip");}));box.append(editor,tools);$("content").append(box);}
 async function renderHistory(){const rows=await api("history"),box=panel(t("ui.configuration_changes"),t("ui.local_change_log_credentials_and_message_contents_are_not_recorded"));const labels={"config.save":t("ui.draft_saved"),"config.activate":t("ui.configuration_activated"),"secret.stage":t("ui.delivery_secret_provisioned"),"account.provision":t("accounts.provisioned")};const {wrap,body}=table([t("ui.time"),t("ui.actor"),t("ui.action"),t("ui.reference"),""]);rows.forEach(item=>{const tr=el("tr"),action=el("td");if(item.action.startsWith("config.") && /^[a-f0-9]{64}$/.test(item.target))action.append(writable(button(t("ui.load_as_draft"),async()=>{if(state.dirty&&!confirm(t("ui.replace_unsaved_changes_with_this_historical_revision")))return;const snapshot=await api("revisions/"+item.target);const result=await api("validate",{yaml:snapshot.yaml});state.config=result.config;state.yaml=result.yaml;state.yamlDirty=false;markDirty();await navigate("yaml");notice(t("ui.historical_revision_loaded_as_an_unsaved_draft"));})));tr.append(el("td",i18n.formatDate(item.at*1000)),el("td",item.actor==="Netzzugang"?t("identity.network"):item.actor),el("td",labels[item.action]||item.action),el("td",item.target.length===64?item.target.slice(0,10):item.target),action);body.append(tr);});box.append(rows.length?wrap:empty(t("ui.no_entries_yet"),t("ui.future_changes_will_appear_here")));$("content").append(box);}
 $("save").onclick=async()=>{try{await syncYaml();const result=await api("config",{yaml:state.yaml,revision:state.revision});state.yaml=result.yaml;state.revision=result.revision;state.dirty=false;await render();notice(t("ui.draft_saved_the_active_mail_configuration_remains_unchanged_until_activation"));}catch(error){notice(error.message,true);}};
 $("activate").onclick=async()=>{if(!confirm(t("ui.activate_the_saved_draft_on_this_node")))return;try{const result=await api("activate",{revision:state.revision});state.active=result.revision;await render();notice(t("ui.configuration_activated_the_node_revision_shows_when_the_mail_service_has_loaded_it"));}catch(error){notice(error.message,true);}};
 document.querySelectorAll("nav button").forEach(node=>node.onclick=()=>navigate(node.dataset.page).catch(error=>notice(error.message,true)));
 $("close-dialog").onclick=$("cancel-dialog").onclick=()=>$("dialog").close();
 window.addEventListener("beforeunload",event=>{if(state.dirty){event.preventDefault();event.returnValue="";}});
-i18n.ready.then(enter).catch(error=>notice(error.message,true));setInterval(()=>{if(!$("shell").hidden)refreshStatus();},10000);
+$("admin-access-form").onsubmit = async event => {
+  event.preventDefault();
+  await i18n.ready;
+  if (!window.isSecureContext) {
+    lockAdmin(t("error.credential_transport_required"));
+    $("admin-token").value = "";
+    return;
+  }
+  adminToken = $("admin-token").value;
+  $("admin-token").value = "";
+  $("admin-error").textContent = "";
+  $("admin-submit").disabled = true;
+  try { await enter(); }
+  catch (error) { lockAdmin(error.message); }
+  finally { $("admin-submit").disabled = false; }
+};
+$("admin-lock").onclick = () => {
+  if (!state.dirty || confirm(t("admin.discard"))) lockAdmin();
+};
+setInterval(()=>{if(!$("shell").hidden)refreshStatus();},10000);
 
 $("dialog").addEventListener("close",()=>{$("fields").replaceChildren();$("edit-form").onsubmit=null;});
 
@@ -76,7 +161,7 @@ function updateOwnership(){
   $("ownership").className="ownership"+(state.readonly?" readonly":"");
 }
 function updateIdentity(){
-  const label=state.identity?.attributed?state.identity.display_name:t("identity.network");
+  const label=state.identity?.attributed?state.identity.display_name:t("admin.identity");
   $("identity").textContent=label;$("avatar").textContent=label.slice(0,1).toUpperCase();
 }
 $("language").onchange=async event=>{

@@ -1,5 +1,7 @@
 import json
+import os
 from pathlib import Path
+import time
 import pytest
 import yaml
 from fastapi.testclient import TestClient
@@ -106,7 +108,7 @@ def test_ansible_rejects_even_well_formed_replacement_before_any_file_access(
 
 
 def test_ui_response_history_and_errors_do_not_return_secret(
-    tmp_path, config, monkeypatch
+    tmp_path, config, monkeypatch, admin_token
 ):
     from app.config import revision
 
@@ -132,7 +134,9 @@ def test_ui_response_history_and_errors_do_not_return_secret(
     body = update(config, canary)
     body.pop("job")
     body.pop("previous")
-    with TestClient(app, headers={"Origin": "https://testserver"}) as client:
+    with TestClient(
+        app, headers={**admin_token, "Origin": "https://testserver"}
+    ) as client:
         response = client.post("/api/accounts", json=body)
         assert response.status_code == 200 and canary not in response.text
         for path in ("config", "history", "bundle"):
@@ -180,7 +184,9 @@ def test_old_gui_credential_is_removed_only_after_activation(tmp_path, config):
     PolicyResolver(policy / "accounts.yml").check(live2)
 
 
-def test_remote_http_replacement_is_rejected(tmp_path, config, monkeypatch):
+def test_remote_http_replacement_is_rejected(
+    tmp_path, config, monkeypatch, admin_token
+):
     from app.config import revision
 
     app = create_app(tmp_path / "data", "http://relay.example.org")
@@ -194,9 +200,129 @@ def test_remote_http_replacement_is_rejected(tmp_path, config, monkeypatch):
     with TestClient(
         app,
         base_url="http://relay.example.org",
-        headers={"Origin": "http://relay.example.org"},
+        headers={**admin_token, "Origin": "http://relay.example.org"},
     ) as client:
         result = client.post("/api/accounts", json=body)
         assert result.status_code == 403
         assert result.json()["error_code"] == "credential_transport_required"
         assert body["secret"] not in result.text
+
+
+def test_cleanup_preserves_active_saved_fresh_and_previously_activated(
+    tmp_path, config, monkeypatch
+):
+    from app.broker import activate
+    from app.config import revision
+    from app.provisioning import UNSAVED_GRACE, _cleanup_batches, maintain_credentials
+
+    policy, secrets = setup_policy(tmp_path, config)
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    (runtime / "activation.lock").touch()
+    active = runtime / "active.yml"
+    draft = tmp_path / "draft.yml"
+    (tmp_path / ".lock").touch()
+    claims = policy / "unactivated-credentials"
+
+    def staged(expired=True):
+        body = update(config)
+        body.pop("previous")
+        result = set_account(body, policy, secrets)
+        profile = Profile.model_validate(result["account"]["profile"])
+        native = secrets / Path(profile.secret_file).name
+        if expired:
+            old = time.time() - UNSAVED_GRACE - 60
+            os.utime(claims / native.name, (old, old))
+        return config.model_copy(update={"profiles": [profile]}), native
+
+    abandoned, orphan_file = staged()
+    active_config, active_file = staged()
+    saved_config, saved_file = staged()
+    former_config, former_file = staged()
+    _, fresh_file = staged(expired=False)
+    _, link_file = staged()
+    external = secrets / "operator_secret"
+    external.write_text("synthetic-external")
+    link_file.unlink()
+    link_file.symlink_to(external)
+    legacy = secrets / ("gui_smtp_" + "f" * 32)
+    legacy.write_text("synthetic-pre-upgrade")
+    resolver = PolicyResolver(policy / "accounts.yml")
+    text = dump(former_config)
+    draft.write_text(text)
+    activate(
+        {"job": "activate", "revision": revision(text)},
+        draft,
+        active,
+        resolver,
+        "standalone",
+    )
+    active.write_text(dump(active_config))
+    draft.write_text(dump(saved_config))
+    monkeypatch.setattr("app.provisioning.CLEANUP_BATCH", 2)
+    batches = _cleanup_batches(claims)
+    replacements = _cleanup_batches(policy / "pending-replacements")
+    with (runtime / "activation.lock").open("rb") as held:
+        import fcntl
+
+        fcntl.flock(held, fcntl.LOCK_EX)
+        with pytest.raises(BlockingIOError):
+            maintain_credentials(runtime, draft, policy, secrets, batches, replacements)
+    assert orphan_file.exists()
+    for _ in range(5):
+        maintain_credentials(runtime, draft, policy, secrets, batches, replacements)
+    assert not orphan_file.exists()
+    for item in (active_file, saved_file, former_file, fresh_file, external, legacy):
+        assert item.is_file()
+    assert link_file.is_symlink()
+    with pytest.raises(ValueError, match="Credential retired"):
+        resolver.check(abandoned)
+
+
+def test_cleanup_fails_closed_when_saved_draft_cannot_be_read(tmp_path, config):
+    from app.provisioning import _cleanup_batches, maintain_credentials
+
+    policy, secrets = setup_policy(tmp_path, config)
+    runtime = tmp_path
+    (runtime / "activation.lock").touch()
+    (runtime / ".lock").touch()
+    (runtime / "active.yml").write_text(dump(config))
+    set_account(update(config), policy, secrets)
+    draft = runtime / "draft.yml"
+    batches = _cleanup_batches(policy / "unactivated-credentials")
+    replacements = _cleanup_batches(policy / "pending-replacements")
+    for contents in (None, "invalid config"):
+        if contents:
+            draft.write_text(contents)
+        with pytest.raises((OSError, ValueError)):
+            maintain_credentials(runtime, draft, policy, secrets, batches, replacements)
+    assert len(list(secrets.iterdir())) == 1
+
+
+def test_expired_generated_binding_cannot_be_saved(tmp_path, config, monkeypatch):
+    from app.config import revision
+    from app.store import Store
+
+    policy, secrets = setup_policy(tmp_path, config)
+    store = Store(tmp_path / "drafts")
+    store.save(dump(config), revision(""))
+    result = set_account(update(config), policy, secrets)
+    profile = Profile.model_validate(result["account"]["profile"])
+    changed = config.model_copy(update={"profiles": [profile]})
+    retired = policy / "retired-credentials"
+    retired.mkdir()
+    (retired / Path(profile.secret_file).name).touch()
+
+    def metadata(payload):
+        from app.bindings import resolve_account
+
+        with pytest.raises(ValueError, match="Credential retired"):
+            resolve_account(
+                Profile.model_validate(payload["profile"]), policy / "accounts.yml"
+            )
+        raise Rejected("validation_failed")
+
+    monkeypatch.setattr("app.provisioning.client", metadata)
+    with pytest.raises(ValueError, match="Invalid generated account binding"):
+        store.save(dump(changed), revision(dump(config)))
+    assert store.read()["yaml"] == dump(config)

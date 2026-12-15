@@ -1,4 +1,8 @@
+import runpy
+import subprocess
 from pathlib import Path
+
+import pytest
 import yaml
 
 
@@ -22,9 +26,63 @@ def test_web_is_optional_and_no_docker_socket_or_user_management_is_packaged():
 def test_both_dockerfile_contexts_exclude_private_runtime_files():
     main = Path("Dockerfile.dockerignore").read_text()
     assert Path("docker/keepalived.Dockerfile.dockerignore").read_text() == main
-    assert {"secrets", "data", "runtime", "policy", ".env", "ARBEITSSTAND.md"} <= set(
-        main.splitlines()
+    assert {
+        "secrets",
+        "data",
+        "runtime",
+        "policy",
+        ".env",
+        "ARBEITSSTAND.md",
+        "**/managed",
+        "**/secrets",
+        "**/.plan-key",
+        "**/keepalived.conf*",
+        "!examples/keepalived.conf",
+        "!ansible/roles/mailrelay_server/templates/keepalived.conf.j2",
+    } <= set(main.splitlines())
+
+
+@pytest.mark.parametrize(
+    "private",
+    (
+        "managed/active.yml",
+        "nested/managed/pending.yml",
+        "keepalived.conf",
+        "nested/keepalived.conf.20261215~",
+        "export/.plan-key",
+        "export/backups/20261215/secrets/migrated_smtp_password",
+    ),
+)
+def test_generated_paths_are_excluded_even_if_added_to_public_allowlist(
+    private, monkeypatch
+):
+    tracked_sources = [
+        "examples/keepalived.conf",
+        "ansible/roles/mailrelay_server/templates/keepalived.conf.j2",
+    ]
+    ignored = subprocess.run(
+        ["git", "check-ignore", "--no-index", "--stdin"],
+        input="\n".join([private, *tracked_sources]) + "\n",
+        text=True,
+        check=True,
+        capture_output=True,
     )
+    assert ignored.stdout.splitlines() == [private]
+    hook = runpy.run_path(".githooks/staging_manifest.py")
+    public = ["PUBLIC_FILES.txt", *tracked_sources]
+
+    def fake_git(*args):
+        if args == ("ls-files", "--stage", "-z"):
+            return "".join(f"100644 oid 0\t{path}\0" for path in public).encode()
+        assert args == ("cat-file", "blob", "oid")
+        return "\n".join(public).encode()
+
+    entries = hook["entries"]
+    monkeypatch.setitem(entries.__globals__, "git", fake_git)
+    assert set(entries(":index")) == set(public)
+    public.append(private)
+    with pytest.raises(ValueError, match="Private path"):
+        entries(":index")
 
 
 def test_compose_mappings_have_no_duplicate_keys():

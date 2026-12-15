@@ -1,6 +1,9 @@
+import hmac
+import ipaddress
 import json
 import os
-import ipaddress
+import re
+import stat
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -17,6 +20,29 @@ from .config import Config, dump, parse
 from .provisioning import AccountUpdate, Rejected
 from .store import Store, Conflict
 
+ADMIN_HEADER = "X-Mailrelay-Admin-Token"
+ADMIN_ACTOR = "admin"
+
+
+def read_admin_token():
+    """Accept only a private regular file owned by the web process UID."""
+    path = os.environ.get(
+        "MAILRELAY_ADMIN_TOKEN_FILE", "/run/mailrelay-auth/admin_token"
+    )
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or stat.S_IMODE(info.st_mode) != 0o600
+            or info.st_uid != os.geteuid()
+        ):
+            raise ValueError("Invalid web admin token file permissions")
+        token = stream.read(66)
+    if not re.fullmatch(rb"[0-9a-f]{64}\n?", token):
+        raise ValueError("Invalid web admin token file format")
+    return token.removesuffix(b"\n")
+
 
 def create_app(root=None, origin=None):
     root = Path(root or os.environ.get("MAILRELAY_DATA", "/data"))
@@ -26,8 +52,16 @@ def create_app(root=None, origin=None):
         parsed_origin.scheme not in ("http", "https")
         or not parsed_origin.hostname
         or parsed_origin.path
+        or parsed_origin.username is not None
+        or parsed_origin.query
+        or parsed_origin.fragment
     ):
         raise ValueError("PUBLIC_ORIGIN muss eine HTTP(S)-Origin ohne Pfad sein")
+    secure_origin = parsed_origin.scheme == "https" or parsed_origin.hostname in (
+        "localhost",
+        "127.0.0.1",
+        "::1",
+    )
     store = Store(root / "config")
     audit = Audit(root / "audit.sqlite3")
     trusted_proxies = [
@@ -59,9 +93,41 @@ def create_app(root=None, origin=None):
 
     @app.middleware("http")
     async def security(request: Request, next_handler):
+        response = await authorize(request, next_handler)
+        response.headers.update(
+            {
+                "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+                "Cache-Control": "no-store",
+                "X-Frame-Options": "DENY",
+            }
+        )
+        if parsed_origin.scheme == "https":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        return response
+
+    async def authorize(request, next_handler):
+        path = request.scope["path"]
+        if request.method in ("GET", "HEAD") and (
+            path in ("/", "/health") or path.startswith("/static/")
+        ):
+            return await next_handler(request)
+
+        try:
+            expected_token = read_admin_token()
+        except (OSError, ValueError):
+            return failure("admin_auth_unavailable", 503)
+        provided = request.headers.getlist(ADMIN_HEADER)
+        if len(provided) != 1 or not hmac.compare_digest(
+            provided[0].encode("latin-1"), expected_token
+        ):
+            return failure("admin_auth_required", 401)
+        if not secure_origin:
+            return failure("credential_transport_required", 403)
         if (
             readonly
-            and request.url.path.startswith("/api/")
+            and path.startswith("/api/")
             and request.method not in ("GET", "HEAD")
         ):
             return failure("read_only", 423)
@@ -86,32 +152,24 @@ def create_app(root=None, origin=None):
                 chunks.append(chunk)
             # Populate Starlette's normal body cache after a bounded stream read.
             request._body = b"".join(chunks)
-        request.state.actor = "Netzzugang"
+        request.state.actor = ADMIN_ACTOR
+        request.state.attributed = False
         if request.client:
             try:
                 peer = ipaddress.ip_address(request.client.host)
                 trusted = any(peer in network for network in trusted_proxies)
             except ValueError:
                 trusted = False
-            claimed = request.headers.get("x-remote-user", "")
-            if trusted and 1 <= len(claimed) <= 80 and claimed.isprintable():
-                request.state.actor = claimed
-        if request.url.path.startswith("/api/"):
-            if readonly and request.method not in ("GET", "HEAD"):
-                return failure("read_only", 423)
-        response = await next_handler(request)
-        response.headers.update(
-            {
-                "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-                "X-Content-Type-Options": "nosniff",
-                "Referrer-Policy": "no-referrer",
-                "Cache-Control": "no-store",
-                "X-Frame-Options": "DENY",
-            }
-        )
-        if parsed_origin.scheme == "https":
-            response.headers["Strict-Transport-Security"] = "max-age=31536000"
-        return response
+            claimed = request.headers.getlist("x-remote-user")
+            if (
+                trusted
+                and len(claimed) == 1
+                and 1 <= len(claimed[0]) <= 80
+                and claimed[0].isprintable()
+            ):
+                request.state.actor = claimed[0]
+                request.state.attributed = True
+        return await next_handler(request)
 
     def error_response(exc, code=400):
         error_code = (
@@ -147,8 +205,8 @@ def create_app(root=None, origin=None):
     def me(request: Request):
         return {
             "display_name": request.state.actor,
-            "attributed": request.state.actor != "Netzzugang",
-            "access": "reverse-proxy-firewall",
+            "attributed": request.state.attributed,
+            "access": "admin-token",
         }
 
     @app.get("/api/config")
@@ -299,12 +357,6 @@ def create_app(root=None, origin=None):
 
         if set(body) != {"profile", "networks", "senders", "recipients", "secret"}:
             raise ValueError("Invalid account request")
-        if parsed_origin.scheme != "https" and parsed_origin.hostname not in (
-            "localhost",
-            "127.0.0.1",
-            "::1",
-        ):
-            return failure("credential_transport_required", 403)
         current = config()
         data = current["config"]
         if not data:
@@ -346,8 +398,6 @@ def create_app(root=None, origin=None):
 
     @app.get("/api/revisions/{digest}")
     def snapshot(digest: str):
-        import re
-
         if not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise ValueError("Ungültige Revision")
         path = store.root / "history" / f"{digest}.yml"

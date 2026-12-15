@@ -10,6 +10,7 @@ const read = name => fs.readFileSync(path.join(staticRoot, name), "utf8");
 const messages = lang => JSON.parse(read(`locales/${lang}.json`));
 const languages = JSON.parse(read("locales/index.json")).languages;
 const supported = Object.keys(languages);
+const syntheticAdminToken = "0123456789abcdef".repeat(4);
 
 class Element {
   constructor(tag = "div") {
@@ -29,6 +30,7 @@ class Element {
   addEventListener(type, handler) { this.handlers[type] = handler; }
   showModal() { this.open = true; }
   close() { this.open = false; this.handlers.close?.(); }
+  focus() {}
   set innerHTML(_) { throw new Error("HTML injection is forbidden"); }
 }
 
@@ -40,6 +42,7 @@ async function harness(browserLanguage = "en", savedLanguage) {
   for (const match of read("index.html").matchAll(/<([a-z][a-z0-9-]*)\b([^>]*)>/g)) {
     const attrs = Object.fromEntries([...match[2].matchAll(/([a-z][a-z0-9-]*)="([^"]*)"/g)].map(m => [m[1], m[2]]));
     const node = new Element(match[1]);
+    node.hidden = /\bhidden\b/.test(match[2]);
     if (attrs.id) ids.set(attrs.id, node);
     if (attrs["data-i18n"]) { node.dataset.i18n = attrs["data-i18n"]; translated.push(node); }
     if (attrs["data-i18n-aria"]) { node.dataset.i18nAria = attrs["data-i18n-aria"]; aria.push(node); }
@@ -60,7 +63,7 @@ async function harness(browserLanguage = "en", savedLanguage) {
       port: 587, security: "starttls", username: "", secret_file: "", tenant_id: "", client_id: ""}], hosts: [],
   };
   const context = vm.createContext({
-    window: {addEventListener() {}}, document, navigator: {language: browserLanguage},
+    window: {addEventListener() {}, isSecureContext: true}, document, navigator: {language: browserLanguage},
     localStorage: {getItem: key => preferences.get(key) || null, setItem: (key, value) => preferences.set(key, value)},
     Intl, Date, Map, JSON, Object, String, Number, Error, Promise, structuredClone,
     setInterval() {}, Blob, URL, confirm() { return false; },
@@ -68,7 +71,10 @@ async function harness(browserLanguage = "en", savedLanguage) {
       requests.push({url, method: options.method || "GET"});
       let data;
       if (url.startsWith("/static/locales/")) data = JSON.parse(read(url.replace("/static/", "")));
-      else if (url === "/api/me") data = {display_name: "Netzzugang", attributed: false};
+      else if (options.headers?.["X-Mailrelay-Admin-Token"] !== syntheticAdminToken) {
+        return {ok: false, json: async () => ({error_code: "admin_auth_required"})};
+      }
+      else if (url === "/api/me") data = {display_name: "admin", attributed: false};
       else if (url === "/api/config") data = {config: configuration, draft: {yaml: "original YAML", revision: "draft-v1"},
         active_revision: "active-v0", activation_available: false, management: "standalone", read_only: false, source_type: "standalone"};
       else if (url === "/api/status") data = {state: "unknown"};
@@ -81,6 +87,40 @@ async function harness(browserLanguage = "en", savedLanguage) {
   await context.window.MailrelayI18n.ready;
   return {context, document, ids, requests, preferences, i18n: context.window.MailrelayI18n};
 }
+
+async function unlock(ids, token = syntheticAdminToken) {
+  ids.get("admin-token").value = token;
+  await ids.get("admin-access-form").onsubmit({preventDefault() {}});
+}
+
+test("admin access sends the token only in API headers and locks sensitive state", async () => {
+  const {context, ids, requests, preferences} = await harness();
+  vm.runInContext(read("app.js"), context);
+  assert.equal(ids.get("shell").hidden, true);
+  assert.equal(requests.some(r => r.url.startsWith("/api/")), false);
+  await unlock(ids, "f".repeat(64));
+  assert.equal(ids.get("shell").hidden, true);
+  assert.equal(ids.get("admin-token").value, "");
+  const fetch = context.fetch;
+  context.fetch = async (url, options) => {
+    assert.equal(options.headers["X-Mailrelay-Admin-Token"], syntheticAdminToken);
+    assert.ok(!url.includes(syntheticAdminToken));
+    assert.ok(!options.body?.includes(syntheticAdminToken));
+    assert.equal(options.redirect, "error");
+    if (url === "/api/bundle") return {ok: true, blob: async () => "synthetic zip"};
+    return fetch(url, options);
+  };
+  await unlock(ids);
+  assert.equal(ids.get("shell").hidden, false);
+  assert.equal(await vm.runInContext('api("bundle", undefined, true)', context), "synthetic zip");
+  assert.equal(ids.get("admin-token").value, "");
+  assert.ok(!JSON.stringify([...preferences]).includes(syntheticAdminToken));
+  ids.get("admin-lock").onclick();
+  assert.equal(ids.get("shell").hidden, true);
+  assert.equal(ids.get("content").children.length, 0);
+  assert.equal(vm.runInContext("state.config", context), null);
+  await assert.rejects(vm.runInContext('api("config")', context));
+});
 
 test("English and German have matching keys and placeholders", () => {
   const en = messages("en");
@@ -145,7 +185,7 @@ test("a language switch preserves unsaved YAML, revisions and activation lock", 
   const {context, document, ids, requests, preferences} = await harness();
   vm.runInContext(read("setup.js"), context);
   vm.runInContext(read("app.js"), context);
-  await vm.runInContext("i18n.ready.then(enter)", context);
+  await unlock(ids);
   await vm.runInContext('navigate("yaml")', context);
   const findEditor = node => node.tagName === "textarea" ? node : node.children.map(findEditor).find(Boolean);
   const editor = findEditor(ids.get("content"));
@@ -177,7 +217,7 @@ test("standalone credential input is blank, sent once and cleared without enteri
   const {context, ids, preferences} = await harness();
   vm.runInContext(read("setup.js"), context);
   vm.runInContext(read("app.js"), context);
-  await vm.runInContext("i18n.ready.then(enter)", context);
+  await unlock(ids);
   vm.runInContext("state.accountEditingAvailable=true", context);
   const originalFetch=context.fetch;
   let writes=0;

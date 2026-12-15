@@ -4,8 +4,11 @@ import hashlib
 import ipaddress
 import json
 from pathlib import Path
+import re
 from pydantic import Field, field_validator
 from .config import Model, Profile, Config, Host, mailbox, load_document
+
+GENERATED_CREDENTIAL = re.compile(r"gui_([a-z][a-z0-9_-]{0,39})_[0-9a-f]{32}")
 
 
 class Account(Model):
@@ -69,15 +72,30 @@ def profile_digest(profile):
     ).hexdigest()
 
 
+def generated_credential(profile):
+    filename = Path(profile.secret_file).name
+    match = GENERATED_CREDENTIAL.fullmatch(filename)
+    if (
+        profile.binding_version
+        and profile.secret_file == "/run/secrets/" + filename
+        and match
+        and match[1] == profile.id
+    ):
+        return filename
+    return None
+
+
 def resolve_account(profile, path=Path("/policy/accounts.yml"), allow_versions=True):
     path = Path(path)
     digest = profile_digest(profile)
     if allow_versions:
         if (path.parent / "retired-accounts" / (digest + ".txt")).exists():
             raise ValueError("Account version retired")
+        filename = Path(profile.secret_file).name
         if (
-            path.parent / "retired-credentials" / Path(profile.secret_file).name
-        ).is_file():
+            profile.secret_file == "/run/secrets/" + filename
+            and (path.parent / "retired-credentials" / filename).is_file()
+        ):
             raise ValueError("Credential retired")
     version = path.parent / "account-versions" / profile.id / (digest + ".yml")
     if allow_versions and version.exists():

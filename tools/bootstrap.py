@@ -12,7 +12,13 @@ def main():
         raise SystemExit(
             "Run as operator with the stack directory mounted at /bootstrap"
         )
-    for key in ("SMTP_PASSWORD", "SMTP_SECRET", "CLIENT_SECRET", "OAUTH_TOKEN"):
+    for key in (
+        "SMTP_PASSWORD",
+        "SMTP_SECRET",
+        "CLIENT_SECRET",
+        "OAUTH_TOKEN",
+        "MAILRELAY_ADMIN_TOKEN",
+    ):
         if key in os.environ:
             raise SystemExit(
                 "Secret ENV values forbidden; provision a native file instead"
@@ -63,6 +69,7 @@ def main():
         ("account-ipc", 11004, 11011, 0o750),
         ("secrets", 0, 0, 0o711),
         ("secrets/egress", 11004, 11010, 0o700),
+        ("secrets/web", 0, 0, 0o711),
     ]:
         path = root / name
         if path.is_symlink():
@@ -98,7 +105,7 @@ def main():
         11010,
     )
     print(
-        "Initialized operator policy and empty host rules. Provision TLS and provider files; then start Compose. No secrets imported; no hosts authorized."
+        "Initialized operator policy and empty host rules. Provision TLS and provider files, and the admin token file before enabling web. No secrets imported; no hosts authorized."
     )
 
 

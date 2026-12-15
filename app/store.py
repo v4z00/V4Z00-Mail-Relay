@@ -35,10 +35,14 @@ class Store:
     def __init__(self, root: Path):
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
+        # The provisioner takes this same lock through a read-only mount.
+        with self.lock():
+            pass
 
     @contextmanager
     def lock(self):
-        with (self.root / ".lock").open("a") as stream:
+        fd = os.open(self.root / ".lock", os.O_CREAT | os.O_NOFOLLOW, 0o640)
+        with os.fdopen(fd, "rb") as stream:
             fcntl.flock(stream, fcntl.LOCK_EX)
             yield
 
@@ -48,11 +52,26 @@ class Store:
         return {"yaml": text, "revision": revision(text)}
 
     def save(self, text: str, expected: str):
-        normalized = dump(parse(text))
+        config = parse(text)
+        normalized = dump(config)
         with self.lock():
             old = self.read()
             if old["revision"] != expected:
                 raise Conflict("Entwurf wurde inzwischen geändert. Bitte neu laden.")
+            from .bindings import generated_credential
+            from .provisioning import Rejected, client
+
+            old_profiles = parse(old["yaml"]).profiles if old["yaml"] else []
+            for profile in config.profiles:
+                if generated_credential(profile) and profile not in old_profiles:
+                    # Check newly introduced bindings while cleanup is excluded.
+                    # Stale browser drafts can outlive the unsaved grace period.
+                    try:
+                        client(
+                            {"job": "account-metadata", "profile": profile.model_dump()}
+                        )
+                    except Rejected as exc:
+                        raise ValueError("Invalid generated account binding") from exc
             self.snapshot(old["yaml"])
             self.snapshot(normalized)
             atomic_write(self.root / "draft.yml", normalized)

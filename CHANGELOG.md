@@ -1,5 +1,18 @@
 # Changelog / Änderungsverlauf
 
+## s0.2.6 – 2026-12-15
+
+The web API now requires a relay-specific admin token for reads and mutations,
+including on loopback and in read-only mode. The web port publishes only to host
+loopback on a dedicated management bridge. Provision `secrets/web/admin_token`
+before enabling web and configure the authenticated proxy to forward the token header.
+
+Die Web-API erfordert jetzt ein eigenes Relay-Admin-Token für Lese- und
+Schreibzugriffe, auch über Loopback und im Lesemodus. Der Web-Port wird über eine
+eigene Management-Bridge ausschließlich an Host-Loopback veröffentlicht. Vor dem
+Aktivieren der Weboberfläche `secrets/web/admin_token` bereitstellen und den
+authentifizierenden Proxy für die Weitergabe des Token-Headers konfigurieren.
+
 ## 0.2.5 – 2026-12-06
 
 Distribute the project under MIT and enforce repository lint and formatting in CI.

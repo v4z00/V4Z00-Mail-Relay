@@ -10,7 +10,18 @@
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-<div id="shell">
+<main id="admin-access">
+  <form id="admin-access-form" class="panel">
+    <h1 data-i18n="admin.title">Mail Relay administration</h1>
+    <p data-i18n="admin.hint">Enter the admin token provisioned for this relay.</p>
+    <label><span data-i18n="admin.token">Admin token</span>
+      <input id="admin-token" type="password" autocomplete="off" required pattern="[0-9a-f]{64}" maxlength="64">
+    </label>
+    <button id="admin-submit" class="primary" data-i18n="admin.unlock">Unlock</button>
+    <p id="admin-error" class="error" role="alert"></p>
+  </form>
+</main>
+<div id="shell" hidden>
   <aside>
     <a class="brand" href="/" aria-label="V4Z00 Mail Relay"><span class="logo small">M<span>R</span></span><span>V4Z00<small>MAIL RELAY</small></span></a>
     <p class="nav-label" data-i18n="app.management">MANAGEMENT</p>
@@ -30,6 +41,7 @@
       <div class="header-tools">
         <label class="language-switch"><span data-i18n="common.language">Language</span><select id="language" data-i18n-aria="common.language" aria-label="Language"><option value="en">English</option><option value="de">Deutsch</option></select></label>
         <div class="identity"><span class="avatar" id="avatar"></span><span id="identity"></span></div>
+        <button id="admin-lock" type="button" data-i18n="admin.lock">Lock</button>
       </div>
     </header>
     <main>

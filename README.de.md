@@ -15,13 +15,15 @@ Keepalived-VIP nach Ausfall des aktiven Eingangs geprüft. Live-OAuth ist offen.
 
 Die Konfiguration gehört entweder Standalone oder Ansible. Standalone lassen
 sich YAML und mit dem optionalen Provisionierungsdienst auch Mail-Zugangsdaten
-bearbeiten. Im Ansible-Modus ist die UI schreibgeschützt. Reverse Proxy und
-Firewall regeln den Zugang.
+bearbeiten. Im Ansible-Modus ist die UI schreibgeschützt. Auch hinter einem
+authentifizierenden Proxy und über Host-Loopback erfordert jeder Admin-API-Zugriff
+das eigene Admin-Token des Relays.
 
 ## Verbindliche Sicherheitsregeln: Assume Breach
 
 1. **Identitäten trennen.** Der Webcontainer hat keinen Docker-Socket und
-   keinen Secret-Mount. Der Unix-Socket prüft die UID und nimmt feste Aufträge an.
+   keinen Mount mit SMTP-/TLS-Schlüsseln oder Provider-Secrets. Er liest nur das
+   eigene Admin-Token. Der Unix-Socket prüft die UID und nimmt feste Aufträge an.
    Eine Ansible-UI läuft als `ansible-ui`. Der getrennte `ansible-runner`
    nimmt nur freigegebene Aufträge an. SSH-Schlüssel, Agent-Sockets,
    Kerberos-Tickets und Vault-Passwörter bleiben außerhalb der UI.
@@ -67,7 +69,7 @@ Der Stack umfasst fünf Dienste und einen optionalen Provisionierungsdienst.
 
 | Dienst | Identität | Zugriff |
 | --- | --- | --- |
-| `web` (optional) | UID 11001 | Entwürfe/Audit; Laufzeit und Status nur lesend; keine Secrets |
+| `web` (optional) | UID 11001 | Entwürfe/Audit; Laufzeit, Status und Web-Admin-Token nur lesend |
 | `broker` | UID 11002 | Fester Unix-Socket-Auftrag `activate` mit SHA-256-Revision; kein Netz/keine Secrets |
 | `relay` | UID 11003 | Verpflichtendes STARTTLS und ausschließlich TLS-Serverschlüssel |
 | `queue` | Postfix-Master / Postfix-Benutzer | Dauerhaftes benanntes Queue-Volume; nur lokales SMTP |
@@ -76,11 +78,14 @@ Der Stack umfasst fünf Dienste und einen optionalen Provisionierungsdienst.
 
 Der Broker prüft beim Aktivieren die Kontobindungen der gespeicherten Revision.
 Queue und Versand lauschen im Netzwerk-Namespace des Relays. Die UI nutzt eine
-eigene Bridge. Den Zugang über Reverse Proxy und Firewall einschränken.
+eigene Management-Bridge mit gesperrter Kommunikation zwischen Containern.
+Den authentifizierenden Reverse Proxy über Host-Loopback anbinden und die
+Host-Firewall sowie bei Bedarf Egress-Regeln für die UI einsetzen.
 
 ## Docker-Schnellstart
 
-Ein neues eigenes Stack-Verzeichnis auf einem Linux-Docker-Host verwenden.
+Ein neues eigenes Stack-Verzeichnis auf Linux mit Docker Engine ab Version 28
+verwenden, damit veröffentlichte Loopback-Ports nicht von außen erreichbar sind.
 Die Images werden aus diesem Repository gebaut; der Quellcode ist öffentlich auf GitHub; ein Container-Image und GitHub-Release
 sind noch nicht veröffentlicht. [docker/bootstrap-example.sh](docker/bootstrap-example.sh)
 prüfen und anpassen. Das Skript erzeugt aus nicht geheimen SMTP-Umgebungswerten
@@ -95,14 +100,37 @@ sudo sh docker/bootstrap-example.sh
 sudo install -o 11004 -g 11010 -m 0600 /secure/smtp-password secrets/egress/smtp_password
 sudo install -o 11003 -g 11010 -m 0600 /secure/smtp.key secrets/smtp.key
 sudo install -o 11003 -g 11010 -m 0600 /secure/smtp.crt secrets/smtp.crt
+sudo install -o 11001 -g 11011 -m 0600 /secure/relay-admin-token secrets/web/admin_token
 docker compose --profile web up -d --build --wait
 ```
 
-Standardmäßig sind Web-Port 8080 und SMTP-Port 1587 nur an Host-Loopback gebunden.
-Vor Fernzugriff einen authentifizierenden Reverse Proxy und Firewall einsetzen.
-`PUBLIC_ORIGIN` auf die im Browser verwendete Origin setzen. Zur Zuordnung im
-Changelog ausschließlich tatsächliche Proxy-Quellnetze freigeben; der Proxy muss
-`X-Remote-User` überschreiben und Anmeldedaten/Cookies vor Weitergabe entfernen.
+Der Web-Port wird immer an `127.0.0.1` gebunden; `WEB_PORT` legt den Port fest
+(standardmäßig 8080). SMTP verwendet standardmäßig Loopback-Port 1587. Für
+Fernzugriff einen authentifizierenden HTTPS-Reverse-Proxy und eine Firewall
+einsetzen. `PUBLIC_ORIGIN` auf die im Browser verwendete Origin setzen. Die
+Proxy-Anmeldung muss unabhängig vom Relay-Admin-Token sein. Der Proxy reicht
+den Client-Header `X-Mailrelay-Admin-Token` weiter, ohne ihn zu setzen oder zu
+protokollieren. Proxy-Anmeldeheader und -Cookies vor der Weitergabe entfernen,
+sofern sie nicht anderweitig benötigt werden. Für die Zuordnung im Changelog
+nur tatsächliche Proxy-Quellnetze in `TRUSTED_PROXY_CIDRS` freigeben und
+`X-Remote-User` mit der authentifizierten Proxy-Identität überschreiben. Dieser
+Header erteilt keine Zugriffsrechte.
+
+Im Passwortmanager oder geschützten Secret-Ablauf einen eigenen Zufallswert
+mit 32 Bytes erzeugen und als 64 kleingeschriebene Hex-Zeichen codieren (ein
+abschließender Zeilenumbruch ist zulässig). Den Wert in der oben gezeigten
+Datei ablegen. Bestehende Stacks brauchen vor Aktivierung des neuen Webdienstes
+ein `root` gehörendes Verzeichnis `secrets/web` (Modus `0711`). Zur Rotation die
+Token-Datei atomar ersetzen; Anfragen mit dem alten Wert schlagen danach fehl.
+
+Nach der Proxy-Anmeldung das Token in der UI eingeben. Die UI hält es nur bis
+zum Sperren oder Neuladen im Tab-Speicher. API-Clients senden den Token-Header
+bei Lesezugriffen, auch für Status und Exporte, sowie bei Änderungen. Letztere
+erfordern weiterhin die konfigurierte Origin und JSON. Ohne Token sind nur die
+Anmeldeseite, statische Dateien und der minimale `/health`-Endpunkt erreichbar.
+Der Container-Healthcheck prüft zusätzlich die Token-Datei. Ohne gültig
+bereitgestelltes Token bleibt die API gesperrt.
+
 Ohne `--profile web` startet keine UI. Eine bereits laufende UI zusätzlich mit
 `docker compose stop web` stoppen. `WEB_READ_ONLY=true` erlaubt eigenständige
 Leseansicht. `MANAGEMENT_MODE=ansible` erzwingt Schreibschutz in API und Broker.
@@ -132,7 +160,9 @@ Zugangsdaten vom Betreiber.
 Die [Deployment-Rolle](ansible/roles/mailrelay_server/) nimmt `mailrelay_server_configuration`
 und `mailrelay_server_accounts` ohne Secret-Werte entgegen. TLS-Dateien für UID 11003
 und Versanddateien für UID 11004 gesondert über einen geschützten Ansible-Ablauf
-mit `no_log: true`, `diff: false` provisionieren. Nach Planprüfung
+mit `no_log: true`, `diff: false` provisionieren. Für den Webdienst die obige
+Admin-Token-Datei für UID 11001 vorab provisionieren. Die Rolle prüft die
+Metadaten, ohne die Datei zu lesen. Nach Planprüfung
 `mailrelay_server_apply: true` und ein ausdrückliches `--limit` verwenden. Die Rolle
 verhindert einen stillen Wechsel der Konfigurationshoheit. Der
 [private Migrationsexport](tools/migration.py) erstellt einen prüfbaren Plan und

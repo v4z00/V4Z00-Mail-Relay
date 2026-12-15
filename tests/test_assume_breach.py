@@ -5,12 +5,36 @@ import yaml
 from app import smtp
 
 
-def test_no_plaintext_secret_environment_or_web_secret_mount():
+def test_web_admin_token_is_a_dedicated_readonly_mount():
     data = yaml.safe_load(Path("compose.yml").read_text())
     for service in data["services"].values():
         assert "SMTP_PASSWORD" not in service.get("environment", {})
-    volumes = data["services"]["web"].get("volumes", [])
-    assert not any("secrets" in str(mount) for mount in volumes)
+        assert "MAILRELAY_ADMIN_TOKEN" not in service.get("environment", {})
+    web = data["services"]["web"]
+    assert web["networks"] == ["management"]
+    assert web["ports"] == ["127.0.0.1:${WEB_PORT:-8080}:8080"]
+    assert (
+        data["networks"]["management"]["driver_opts"][
+            "com.docker.network.bridge.enable_icc"
+        ]
+        == "false"
+    )
+    for name, service in data["services"].items():
+        if name != "web":
+            assert "management" not in service.get("networks", [])
+            assert not any(
+                "secrets/web" in str(mount) for mount in service.get("volumes", [])
+            )
+    volumes = web["volumes"]
+    assert [mount for mount in volumes if "secrets" in str(mount)] == [
+        {
+            "type": "bind",
+            "source": "./secrets/web",
+            "target": "/run/mailrelay-auth",
+            "read_only": True,
+            "bind": {"create_host_path": False},
+        }
+    ]
     assert 'type:"password"' in Path("app/static/app.js").read_text()
     assert "profile.password" not in Path("app/static/app.js").read_text()
     assert "profiles: [standalone]" in Path("compose.yml").read_text()
@@ -25,8 +49,8 @@ def test_runtime_roles_have_distinct_users_and_narrow_mounts():
     assert services["broker"]["network_mode"] == "none"
     assert "./runtime:/runtime:ro" in services["web"]["volumes"]
     assert "./data:/drafts:ro" in services["broker"]["volumes"]
-    for name in ("web", "broker"):
-        assert not any("secrets" in v for v in services[name]["volumes"])
+    assert "./data/config:/drafts/config:ro" in services["provisioner"]["volumes"]
+    assert not any("secrets" in str(v) for v in services["broker"]["volumes"])
 
 
 def test_web_has_no_command_execution_or_credential_store_code():

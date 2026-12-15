@@ -4,7 +4,7 @@ Stand: 27.11.2026 nach erfolgreichem Docker-Pilot. UI (11001), Broker (11002),
 SMTP-Eingang (11003), Postfix-Queue und Versand (11004) laufen getrennt. Der
 Broker hat keinen Netzwerkzugang und nimmt ausschließlich `activate` plus
 64-stellige Hex-Revision vom UI-UID an. Er prüft den Entwurf gegen eine vom
-Betreiber bereitgestellte Kontorichtlinie. Die UI hat keine Secret-Mounts und
+Betreiber bereitgestellte Kontorichtlinie. Die UI hat keine Mounts mit Mail-Secrets und
 kann die aktive Laufzeitdatei nicht schreiben. SMTP-TLS und Anmeldung wurden mit
 vorhandenen Ansible-Zugangsdaten geprüft; eine einzelne Testmail hat einen
 Queue-Neustart überstanden und wurde vom Empfänger bestätigt. Offene Punkte:
@@ -13,8 +13,12 @@ Verhalten bei einer Netztrennung. Der Pilot hat VIP-Übernahme und STARTTLS
 nach einer Pause des aktiven Eingangs nachgewiesen.
 Historische Prototypberichte gelten nicht als aktueller Betriebsnachweis.
 
-Die Web-Bridge ist vom SMTP-Loopback getrennt, sperrt aber ausgehenden Internet-
-Verkehr nicht. Host-Egressregeln sind eine zusätzliche Betriebsmaßnahme. Ein
+Die Management-Bridge ist vom SMTP-Netz getrennt und sperrt direkte Kommunikation
+zwischen Containern auf der Bridge. Der veröffentlichte Web-Port ist ausschließlich
+über Host-Loopback gebunden. Host-Egressregeln begrenzen ausgehenden Verkehr bei
+Bedarf zusätzlich. Lese- und Schreibzugriffe erfordern ein separates Admin-Token
+auch hinter einem authentifizierenden HTTPS-Proxy. Der Proxy-Identitätsheader
+dient nur zur Audit-Zuordnung. Ein
 kompromittierter Webdienst kann weiterhin erlaubte Konfigurationsänderungen
 anstoßen und den Dienst stören; die Policy begrenzt deren Rechte, verhindert aber
 keinen allgemeinen Denial of Service. Eine Übernahme des Versanddienstes betrifft
@@ -32,7 +36,7 @@ eigenes erhebliches Restrisiko.
 
 ```mermaid
 flowchart LR
-    Proxy[Reverse Proxy: TLS, Anmeldung, Firewall] --> UI[Mailrelay-UI: eigener unprivilegierter UID]
+    Proxy[Reverse Proxy: TLS, Anmeldung, Firewall] --> UI[Mailrelay-UI: unprivilegierte UID und Admin-Token]
     UI --> Draft[Entwürfe ohne Secrets]
     UI --> IPC[Lokaler Kanal: feste Job-IDs und Revisionen]
     IPC --> Broker[Getrennter Konfigurationsdienst]
@@ -50,7 +54,8 @@ flowchart LR
 
 UI, Konfigurationsdienst, SMTP-Eingang und ausgehender Worker erhalten verschiedene
 UIDs und getrennte Mounts/PID-Namensräume. Die UI bekommt keinen Docker-Socket,
-keine Host-Netzwerkrechte, keine Secret-Verzeichnisse und keinen Queue-Inhalt.
+keine Host-Netzwerkrechte, keine Provider- oder TLS-Secrets und keinen Queue-Inhalt.
+Ihr eigenes Admin-Token liegt in einem separaten, schreibgeschützten Mount.
 `NET_ADMIN`/`NET_RAW` gehören ausschließlich zum Keepalived-Dienst. Ein gemeinsam
 genutzter Netzwerk-Namespace kann für VIP und lokale SMTP-Übergaben erforderlich
 sein; dadurch dürfen keine Dateisystem- oder Benutzerrechte mitgeteilt werden.

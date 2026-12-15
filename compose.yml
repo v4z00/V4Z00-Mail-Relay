@@ -106,6 +106,7 @@ services:
       - ./secrets/egress:/run/secrets
       - ./account-ipc:/account-ipc
       - ./runtime:/runtime:ro
+      - ./data/config:/drafts/config:ro
     healthcheck:
       test: [CMD, python, -c, "from pathlib import Path; assert Path('/account-ipc/accounts.sock').is_socket()"]
       interval: 5s
@@ -132,9 +133,15 @@ services:
       - ./account-ipc:/account-ipc:ro
       - ./status:/status:ro
       - ./managed:/managed:ro
-    ports: ["${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"]
+      - type: bind
+        source: ./secrets/web
+        target: /run/mailrelay-auth
+        read_only: true
+        bind:
+          create_host_path: false
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
     healthcheck:
-      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      test: [CMD, python, -c, "import urllib.request; from app.api import read_admin_token; read_admin_token(); urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
       interval: 5s
       timeout: 4s
       retries: 3
@@ -143,4 +150,6 @@ volumes:
   queue:
 networks:
   management:
-    internal: false
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"

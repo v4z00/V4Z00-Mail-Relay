@@ -1,6 +1,8 @@
 import io
 import zipfile
 import json
+import subprocess
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -62,12 +64,55 @@ def test_migration_rejects_duplicate_nat_sources(tmp_path):
         migrate(source, tmp_path / "private", "relay.example.org")
 
 
-def test_ui_has_no_secret_read_or_write_api(tmp_path, monkeypatch):
+@pytest.mark.parametrize("linked_directory", ("secrets", "backups"))
+def test_migration_rejects_linked_secret_and_backup_directories(
+    tmp_path, linked_directory
+):
+    root = tmp_path / "private"
+    outside = tmp_path / "outside"
+    outside.mkdir(mode=0o700)
+    source = legacy()
+    hostname = "relay.example.org"
+    digest = migrate(source, root, hostname)["plan_sha256"]
+    if linked_directory == "backups":
+        migrate(source, root, hostname, digest)
+    (root / linked_directory).symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError, match="private"):
+        migrate(source, root, hostname, digest)
+    assert not list(outside.iterdir())
+
+
+def test_migration_cli_rejection_does_not_echo_input(tmp_path):
+    canary = "synthetic-migration-canary-must-not-echo"
+    source = {**legacy(), "postfix_relay_port": canary}
+    result = subprocess.run(
+        [
+            sys.executable,
+            "tools/migration.py",
+            "--source-stdin",
+            "--destination",
+            str(tmp_path / "private"),
+            "--relay-hostname",
+            "relay.example.org",
+        ],
+        input=json.dumps(source),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 2
+    assert not result.stdout
+    assert "Migration rejected." in result.stderr
+    assert canary not in result.stderr
+    assert source["postfix_relay_password"] not in result.stderr
+
+
+def test_ui_has_no_secret_read_or_write_api(tmp_path, monkeypatch, admin_token):
     folder = tmp_path / "secrets"
     monkeypatch.setenv("ACCOUNT_SECRETS_DIR", str(folder))
     with TestClient(
-        create_app(tmp_path / "data", "http://testserver"),
-        headers={"Origin": "http://testserver"},
+        create_app(tmp_path / "data", "https://testserver"),
+        headers={**admin_token, "Origin": "https://testserver"},
     ) as client:
         assert (
             client.post(
@@ -81,9 +126,13 @@ def test_ui_has_no_secret_read_or_write_api(tmp_path, monkeypatch):
         assert client.get("/api/config").json()["activation_available"] is False
 
 
-def test_bundle_download_has_individual_accounts_and_no_credentials(tmp_path, text):
-    app = create_app(tmp_path, "http://testserver")
-    with TestClient(app, headers={"Origin": "http://testserver"}) as client:
+def test_bundle_download_has_individual_accounts_and_no_credentials(
+    tmp_path, text, admin_token
+):
+    app = create_app(tmp_path, "https://testserver")
+    with TestClient(
+        app, headers={**admin_token, "Origin": "https://testserver"}
+    ) as client:
         rev = client.get("/api/config").json()["draft"]["revision"]
         assert (
             client.post("/api/config", json={"yaml": text, "revision": rev}).status_code
@@ -99,11 +148,11 @@ def test_bundle_download_has_individual_accounts_and_no_credentials(tmp_path, te
             }
 
 
-def test_ansible_mode_blocks_secret_staging(tmp_path, monkeypatch):
+def test_ansible_mode_blocks_secret_staging(tmp_path, monkeypatch, admin_token):
     monkeypatch.setenv("MANAGEMENT_MODE", "ansible")
     with TestClient(
-        create_app(tmp_path, "http://testserver"),
-        headers={"Origin": "http://testserver"},
+        create_app(tmp_path, "https://testserver"),
+        headers={**admin_token, "Origin": "https://testserver"},
     ) as client:
         assert (
             client.post(

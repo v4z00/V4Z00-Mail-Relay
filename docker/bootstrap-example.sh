@@ -12,4 +12,5 @@ docker run --rm --user 0:0 --network none \
   v4z00-mailrelay-worker:0.2.2 python -m tools.bootstrap
 # Operator: securely provision secrets/egress/smtp_password (11004:11010, 0600),
 # secrets/smtp.key and secrets/smtp.crt (11003:11010, 0600). No secret ENV/CLI.
+# Before enabling web, provision secrets/web/admin_token (11001:11011, 0600).
 # To enable account editing: docker compose --profile web --profile standalone up -d --build --wait

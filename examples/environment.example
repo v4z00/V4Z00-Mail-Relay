@@ -1,7 +1,7 @@
 MANAGEMENT_MODE=standalone
 WEB_READ_ONLY=false
 PUBLIC_ORIGIN=http://127.0.0.1:8080
-WEB_BIND=127.0.0.1
+# The web port always binds to host loopback.
 WEB_PORT=8080
 TRUSTED_PROXY_CIDRS=
 SMTP_BIND=127.0.0.1

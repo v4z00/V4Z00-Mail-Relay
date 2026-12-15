@@ -8,6 +8,10 @@ import subprocess
 import sys
 
 MANIFEST = "SHA256SUMS.json"
+KEEPALIVED_SOURCES = {
+    "examples/keepalived.conf",
+    "ansible/roles/mailrelay_server/templates/keepalived.conf.j2",
+}
 
 
 def git(*args):
@@ -48,23 +52,30 @@ def entries(ref):
     if len(public) != len(set(public)) or set(tree) - {MANIFEST} != set(public):
         raise ValueError("Index differs from the reviewed public allowlist")
     for path in public:
-        parts = PurePosixPath(path).parts
+        parts = tuple(part.casefold() for part in PurePosixPath(path).parts)
         if (
             not parts
             or PurePosixPath(path).is_absolute()
             or ".." in parts
             or any(
-                x.casefold()
+                part
                 in (
                     "secrets",
                     "data",
                     "runtime",
                     "ipc",
+                    "account-ipc",
                     "policy",
                     "status",
+                    "managed",
+                    "pilot-state",
                     "arbeitsstand.md",
+                    ".env",
+                    ".plan-key",
                 )
-                for x in parts
+                or part.startswith("keepalived.conf")
+                and path not in KEEPALIVED_SOURCES
+                for part in parts
             )
         ):
             raise ValueError("Private path in package")
