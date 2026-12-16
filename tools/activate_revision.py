@@ -728,13 +728,17 @@ def main():
     parser.add_argument("--source", type=Path)
     parser.add_argument("--abandon-rollback", action="store_true")
     parser.add_argument("--check-state", action="store_true")
-    parser.add_argument("compose", nargs="*", help="Compose command after --")
-    arguments = parser.parse_args()
-    if not arguments.check_state and (
-        arguments.source is None or not arguments.compose
-    ):
+    # Keep Compose flags out of argparse; optional positional arguments after
+    # interleaved options and "--" are parsed differently on Python 3.11.
+    argv = sys.argv[1:]
+    compose = []
+    if "--" in argv:
+        separator = argv.index("--")
+        argv, compose = argv[:separator], argv[separator + 1 :]
+    arguments = parser.parse_args(argv)
+    if not arguments.check_state and (arguments.source is None or not compose):
         parser.error("--source and the Compose command are required for activation")
-    stack = Stack(arguments.root, arguments.compose, arguments.source)
+    stack = Stack(arguments.root, compose, arguments.source)
     os.umask(0o027)
     try:
         if arguments.check_state:

@@ -386,7 +386,7 @@
     },
     "tools/activate_revision.py": {
       "mode": "0644",
-      "sha256": "f228b6ef7587b9f628cfd37b008e5736db8855aeb6e08ccdeda07bd056e81df6"
+      "sha256": "b129a0e7b627b01025e7d666a60f904fc0ea5febccaec408c115b57970076829"
     },
     "tools/bootstrap.py": {
       "mode": "0644",
