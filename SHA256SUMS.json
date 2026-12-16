@@ -34,7 +34,11 @@
     },
     "ARCHITECTURE.de.md": {
       "mode": "0644",
-      "sha256": "6d7a6bdbc276cbea00158b34f9193b13b21c8b8806899fc0931acfc7419fa452"
+      "sha256": "c3bc05e97461df16224465290c7555ba5bf22012ade70d124efde162e6fdd96d"
+    },
+    "ARCHITECTURE.md": {
+      "mode": "0644",
+      "sha256": "ce415ad9e17075e81268895ffb65c55dca2387b6d57e6ddf5b34f1dcdc9e3aee"
     },
     "CHANGELOG.md": {
       "mode": "0644",
@@ -48,21 +52,29 @@
       "mode": "0644",
       "sha256": "327030c80efb5a4ad00513c7c3075af31140d3cd2348d0098463030ddc064632"
     },
+    "INSTALL.de.md": {
+      "mode": "0644",
+      "sha256": "911f1c7aaa9d653231a573774daac8a31a6b39487aa2abfbe6645c40fed75fc0"
+    },
+    "INSTALL.md": {
+      "mode": "0644",
+      "sha256": "abe5e8396f22f0588dff36d9a618a2a86181092fa83afa771899a079fc916873"
+    },
     "LICENSE": {
       "mode": "0644",
       "sha256": "05fc5c2cb768e145ac6e8a5a170e73e97ac86acb6d66e03431f620be701d0829"
     },
     "PUBLIC_FILES.txt": {
       "mode": "0644",
-      "sha256": "a02e78a59557462f3423b7f15d56eac35921f2aceb5330694b6166cc47dfbb6f"
+      "sha256": "2390033a0aed0a8752564fafffd6a58039e689caa371b5234c731f798c157554"
     },
     "README.de.md": {
       "mode": "0644",
-      "sha256": "6e9fa8c4e8ed4b43fc6f20321b98a7d4a0ee1707344e2df569f9f8738396d4d1"
+      "sha256": "a2efbadf7d756e49a30f5040746540497d6e79d18cbc0e2327476cacdbbcb5df"
     },
     "README.md": {
       "mode": "0644",
-      "sha256": "3608dd9591eb6198d161956ffe4c98ba09c5b3292e736a524580457017414d42"
+      "sha256": "a22d5e5de24fe315739b7ccc3cafc366f23dcbec8f229e42a6fbb8b625b4d333"
     },
     "SECURITY.md": {
       "mode": "0644",

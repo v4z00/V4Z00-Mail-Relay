@@ -1,10 +1,31 @@
-[English](README.md) | [Deutsch](README.de.md)
+🇬🇧 [English](README.md) | 🇩🇪 [Deutsch](README.de.md)
 
 # V4Z00 Mail Relay
 
 [![CI (staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml/badge.svg?branch=staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml?query=branch%3Astaging)
 
 > **WORK IN PROGRESS (WIP)** — Entwicklungsvorschau; keine Produktivfreigabe.
+
+`main` (0.2.6) basiert auf `d820fecb9f7941f6ae38165868e4c7d9dffb269f`.
+Registry-Compose, Revisionsaktivierung und Rückweg unten gehören zur getrennten,
+getesteten Staging-Vorschau `3978c9340ab04614d2d62551ea9575e44472f296`,
+nicht zu main (0.2.6). Für keinen der Stände besteht eine Produktivfreigabe.
+
+## Inhaltsverzeichnis
+
+- [Sicherheitsregeln](#verbindliche-sicherheitsregeln-assume-breach)
+- [Sprachen](#sprachen)
+- [Entwurf und tatsächlicher Stand](#entwurf-und-tatsächlicher-stand)
+- [Docker-Schnellstart](#docker-schnellstart)
+- [Ansible und HA](#ansible-und-ha)
+- [OAuth](#oauth)
+- [Optionales Add-on](#optionales-add-on-für-den-ansible-update-checker)
+- [Lokale Tests](#lokale-tests)
+- [Lizenz](#lizenz)
+- [Ökosystem](#ökosystem)
+
+Installation und Rückweg: [INSTALL.de.md](INSTALL.de.md). Sicherheitsarchitektur:
+[ARCHITECTURE.de.md](ARCHITECTURE.de.md).
 
 Systemmeldungen über TLS annehmen, Quellhosts ausgehenden Mailkonten zuordnen
 und die Konfiguration ohne Secrets über eine Weboberfläche oder Ansible pflegen.
@@ -59,6 +80,15 @@ ausführen.
 
 ## Entwurf und tatsächlicher Stand
 
+| Pfad | Zweck |
+| --- | --- |
+| [app/](app/) | Relay, Verwaltungs-API und Konfiguration |
+| [ansible/](ansible/) | Deployment und Clientautomatisierung |
+| [docker/](docker/) | Containerdateien |
+| [tools/](tools/) | Initialisierung und Migration |
+| [tests/](tests/) | Automatisierte Prüfungen |
+| [examples/](examples/) | Beispielkonfiguration |
+
 - [Sicherheitsarchitektur und Risikobewertung](ARCHITECTURE.de.md)
 - [Konfigurationsvertrag des Prototyps](app/config.py)
 - [YAML-Beispiel](examples/mailrelay.yml) und [Compiler für getrennte Dateien](app/bundle.py)
@@ -84,25 +114,51 @@ Host-Firewall sowie bei Bedarf Egress-Regeln für die UI einsetzen.
 
 ## Docker-Schnellstart
 
-Ein neues eigenes Stack-Verzeichnis auf Linux mit Docker Engine ab Version 28
-verwenden, damit veröffentlichte Loopback-Ports nicht von außen erreichbar sind.
-Die Images werden aus diesem Repository gebaut; der Quellcode ist öffentlich auf GitHub; ein Container-Image und GitHub-Release
-sind noch nicht veröffentlicht. [docker/bootstrap-example.sh](docker/bootstrap-example.sh)
-prüfen und anpassen. Das Skript erzeugt aus nicht geheimen SMTP-Umgebungswerten
-Kontorichtlinie und leere Hostkonfiguration. Vorhandene Konfiguration und Secret-
-ENV-Werte werden abgewiesen. Es wird kein Client automatisch freigegeben.
+Main baut lokal aus [compose.yml](compose.yml) auf Linux mit Docker Engine ab
+Version 28. Nur einen neuen eigenen Checkout verwenden: Das geprüfte
+[Bootstrap-Beispiel](docker/bootstrap-example.sh) ändert Besitzrechte und
+verweigert vorhandene Konfiguration. Seine nicht geheimen Einstellungen
+anpassen; die `docker run -e`-Werte stehen fest im Skript und stammen **nicht**
+aus `.env`. Passwörter gehören weder in diese Dateien noch auf die Befehlszeile.
+Vor dem Start SMTP-Passwort, TLS-Schlüssel und Zertifikat sowie für die
+Weboberfläche ein separates zufälliges 32-Byte-Admin-Token als 64 kleine
+Hex-Zeichen geschützt bereitstellen.
 
 ```sh
 cp examples/environment.example .env
-# Nicht geheime Einstellungen in .env und docker/bootstrap-example.sh anpassen.
+# .env und docker/bootstrap-example.sh prüfen und an die Umgebung anpassen.
 sudo sh docker/bootstrap-example.sh
-# Vorhandene native Dateien sicher übernehmen; keine Passwortwerte in Befehle schreiben.
-sudo install -o 11004 -g 11010 -m 0600 /secure/smtp-password secrets/egress/smtp_password
-sudo install -o 11003 -g 11010 -m 0600 /secure/smtp.key secrets/smtp.key
-sudo install -o 11003 -g 11010 -m 0600 /secure/smtp.crt secrets/smtp.crt
-sudo install -o 11001 -g 11011 -m 0600 /secure/relay-admin-token secrets/web/admin_token
+# secrets/egress/smtp_password als 11004:11010 mit Modus 0600,
+# secrets/smtp.key und secrets/smtp.crt als 11003:11010 mit Modus 0600,
+# secrets/web/admin_token als 11001:11011 mit Modus 0600 bereitstellen.
 docker compose --profile web up -d --build --wait
+docker compose --profile web ps
 ```
+
+Die Initialisierung berechtigt keine Clients. Zugelassene Clients und
+Providerbindungen vor einem Zustelltest konfigurieren. Logs ohne Offenlegung
+von Zugangsdaten oder Nachrichten prüfen. Siehe [INSTALL.de.md](INSTALL.de.md).
+
+### Getrennte Staging-Registry-Vorschau
+
+Der folgende Ablauf ist eine **Staging-Vorschau**, nicht der Main-Installationsweg.
+Zuvor `3978c9340ab04614d2d62551ea9575e44472f296` separat auschecken.
+Linux (x86-64), Docker Engine ab Version 28 und Compose ab 2.24.4 verwenden.
+Das [GHCR-Paket](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)
+ist eine **WIP**-Vorschau. Alle vier Images des getesteten Staging-Pins
+`sha-3978c9340ab0` wurden anonym geladen; vor erneuter Nutzung alle vier Digests prüfen.
+[docker-compose.yml](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/docker-compose.yml) und [.env.example](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/.env.example) in ein
+neues Stack-Verzeichnis kopieren. Aus einem Checkout:
+
+```sh
+cp .env.example .env
+# Nach Digestprüfung in .env MAIL_RELAY_IMAGE_TAG=sha-3978c9340ab0 setzen.
+docker compose -f docker-compose.yml --profile web pull
+```
+
+[INSTALL.de.md](INSTALL.de.md) beschreibt die Einrichtung der Kontorichtlinie und nativen
+Zugangsdaten, den Start sowie Kopieren ohne Git, HA, feste Tags, Rückweg und den
+optionalen lokalen Build ohne Docker-Hub-Abhängigkeit.
 
 Der Web-Port wird immer an `127.0.0.1` gebunden; `WEB_PORT` legt den Port fest
 (standardmäßig 8080). SMTP verwendet standardmäßig Loopback-Port 1587. Für
@@ -119,7 +175,7 @@ Header erteilt keine Zugriffsrechte.
 Im Passwortmanager oder geschützten Secret-Ablauf einen eigenen Zufallswert
 mit 32 Bytes erzeugen und als 64 kleingeschriebene Hex-Zeichen codieren (ein
 abschließender Zeilenumbruch ist zulässig). Den Wert in der oben gezeigten
-Datei ablegen. Bestehende Stacks brauchen vor Aktivierung des neuen Webdienstes
+Datei `secrets/web/admin_token` gemäß [INSTALL.de.md](INSTALL.de.md) ablegen. Bestehende Stacks brauchen vor Aktivierung des neuen Webdienstes
 ein `root` gehörendes Verzeichnis `secrets/web` (Modus `0711`). Zur Rotation die
 Token-Datei atomar ersetzen; Anfragen mit dem alten Wert schlagen danach fehl.
 
@@ -132,7 +188,7 @@ Der Container-Healthcheck prüft zusätzlich die Token-Datei. Ohne gültig
 bereitgestelltes Token bleibt die API gesperrt.
 
 Ohne `--profile web` startet keine UI. Eine bereits laufende UI zusätzlich mit
-`docker compose stop web` stoppen. `WEB_READ_ONLY=true` erlaubt eigenständige
+`docker compose --profile web stop web` stoppen. `WEB_READ_ONLY=true` erlaubt eigenständige
 Leseansicht. `MANAGEMENT_MODE=ansible` erzwingt Schreibschutz in API und Broker.
 
 Für die Kontobearbeitung im Standalone-Modus den optionalen Dienst starten:
@@ -167,6 +223,68 @@ Metadaten, ohne die Datei zu lesen. Nach Planprüfung
 verhindert einen stillen Wechsel der Konfigurationshoheit. Der
 [private Migrationsexport](tools/migration.py) erstellt einen prüfbaren Plan und
 stellt keine bestehenden Clients um. Der Client-Rollout bleibt bis zur Abnahme gesperrt.
+
+### Aktivierung und Rückweg
+
+Dieser Abschnitt beschreibt den Staging-Kandidaten
+`3978c9340ab04614d2d62551ea9575e44472f296`, nicht main (0.2.6).
+
+Im Ansible-Modus bilden Mailkonfiguration und Kontorichtlinie eine gemeinsame,
+unveränderliche Revision unter `policy/revisions/`. Die Rolle prüft genau dieses Paar
+im neuen Image ohne Netz und Zugangsdaten. Danach hält sie SMTP an, wechselt die
+Referenz `policy/current` und wartet, bis Broker, Eingang und Versand die neue Revision
+melden. Clients können vorübergehend `451` oder Verbindungsfehler sehen und sollten
+erneut zustellen. Die Keepalived-Prüfung schließt einen gesperrten Knoten aus; die
+interne Startprüfung bleibt verfügbar. Die Queue bleibt auf ihrem Knoten. Ungültige Eingaben lassen die aktive Revision unverändert. Werden die Container
+nicht bereit oder bricht der Lauf ab, stellt derselbe oder der nächste Lauf die zuletzt
+bestätigten Dateien, Images und Revision wieder her. Das Queue-Volume bleibt erhalten.
+Bis dahin hält eine unfertige Aktivierung SMTP an, auch nach einem Host-Neustart.
+
+Die Rolle erstellt die Projektcontainer auch bei unveränderter Revision neu. Vor dem Entfernen eines Profils, einem Kontowechsel oder engeren Absender- bzw.
+Empfängerfreigaben die Queue je Knoten leerlaufen lassen. Bei unveränderten
+Zustellbindungen bleibt sie erhalten. Der Compose-Projektname muss gleich bleiben,
+damit der Stack weiter dasselbe Queue-Volume nutzt. Die Rolle sichert die laufenden
+Image-IDs für den Rückweg. Jeder HA-Knoten aktiviert für sich. Startet der
+vorherige Stand nicht mehr, die Ursache beheben oder für einen Lauf
+`mailrelay_server_abandon_rollback: true` setzen und vorwärts reparieren. Die Prüfung
+umfasst Schema und Bindungen, nicht die Anmeldung beim Provider.
+
+Standalone übernimmt das angegebene Paar nur bei der Erstinstallation. Spätere Läufe
+behalten Kontorichtlinie, Entwurf, aktive YAML und Kontoversionen. Änderungen erfolgen
+in der UI oder in den Dateien; geänderte `mailrelay_server_accounts` wirken dort nicht.
+
+### Rückläufer mit leerem SMTP-Absender
+
+Das folgende Rückläuferverhalten beschreibt denselben Staging-Kandidaten und
+ist nicht ohne Weiteres auf main (0.2.6) übertragbar.
+
+Der Eingang verlangt weiterhin eine zugelassene Quelle und TLS. Er erhält
+`MAIL FROM:<>` und setzt die zur Quelle gehörende Route, nachdem er vom Client
+gelieferte Routenheader entfernt hat. Postfix kann auch einen Rückläufer ohne
+diesen Routenheader erzeugen.
+
+Bei leerem Absender verwendet der Versand nur ein aktives Konto, dessen
+Absenderfreigabe exakt den SMTP-Umschlagempfänger enthält (den ursprünglichen
+zugelassenen Absender). Genau ein aktives Konto muss passen, bevor dessen
+Empfängerfreigabe geprüft wird. Eine leere Empfängerliste schränkt nicht zusätzlich
+ein; eine vorhandene Liste muss die Adresse enthalten. Ist ein Routenheader
+vorhanden, muss er genau einmal vorkommen und dasselbe Konto nennen. Nachrichtenheader
+belegen keine Kontobindung. Fehlende Richtlinie, fehlende oder mehrdeutige Bindung,
+abweichende Route oder ein gesperrter Empfänger führen zur Rückstellung mit `451`.
+Beim Provider bleibt `MAIL FROM:<>` erhalten. Für normale Nachrichten ohne
+Routenheader gelten weiterhin das Standardprofil und die bisherigen Prüfungen.
+Bestehende Queue- und Providerregeln gelten weiterhin.
+
+### Nachrichtengröße
+
+Das folgende Größengrenzenverhalten beschreibt den Staging-Kandidaten.
+
+Clients dürfen bis zu 10 MiB senden, wie per `SIZE` angekündigt. Nach dem Header-Umbau
+nimmt das Relay bis zu 10,25 MiB für die lokale Queue an, deren eigene Grenze bei 11 MiB
+liegt. Größere Nachrichten weist es vor der Queue mit `552 5.3.4` ab. Der Versand
+vergleicht die fertige Nachricht mit der Größe, die der Provider unter TLS ankündigt,
+und meldet eine Überschreitung ohne `DATA` als dauerhaften Fehler. Ohne diese Angabe
+garantiert die lokale Annahme keine Zustellung.
 
 Das [Macvlan-/Keepalived-Overlay](compose.macvlan.yml) benötigt ein vorhandenes Netz,
 freie Knotenadressen, VIP und eine betreibereigene VRRP-Konfiguration. Automatisiertes
@@ -231,6 +349,11 @@ PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -q
 node --test tests/i18n.test.cjs
 ```
 
+Im separaten Staging-Checkout lassen sich Compose-Kombinationen ohne Containerstart
+prüfen (`python3 tests/compose_matrix.py docker compose`). Die CI des Kandidaten führt außerdem Rolle,
+Rückweg und Nachrichten an der Größengrenze mit echten Containern auf einem
+Wegwerf-Runner aus.
+
 SMTP-Tests verwenden temporäre Loopback-Ports. Die Provider-Anmeldung wird
 simuliert. Die Ansible-Syntax lässt sich unabhängig prüfen:
 
@@ -245,3 +368,14 @@ Produktive Installation und Clientmigration bleiben eigene spätere Schritte. Di
 ## Lizenz
 
 Veröffentlicht unter der [MIT-Lizenz](LICENSE).
+
+## Ökosystem
+
+| Projekt | Aufgabe |
+|---|---|
+| [Ansible-Allgm](https://github.com/v4z00/Ansible-Allgm/blob/main/README.de.md) | Controller-Basis, Inventar und signierte Updates |
+| [Ansible-Homelab](https://github.com/v4z00/Ansible-Homelab/blob/main/README.de.md) | Ergänzende Infrastrukturrollen für den Controller |
+| [Ansible-TUI](https://github.com/v4z00/Ansible-TUI/blob/main/README.de.md) | Terminaloberfläche, Katalog und Aufträge |
+| [Ansible-SSS](https://github.com/v4z00/Ansible-SSS/blob/main/README.de.md) | Geheimnisteilung als eigenes Projekt oder Add-on |
+| [Windows-Core-DC](https://github.com/v4z00/Windows-Core-DC/blob/main/README.de.md) | PowerShell-Werkzeuge für Domänencontroller |
+| [V4Z00-Mail-Relay](README.de.md) | SMTP-Relay mit Postfix und Compose (WIP) |

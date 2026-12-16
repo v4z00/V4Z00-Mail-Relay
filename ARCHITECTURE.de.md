@@ -1,4 +1,19 @@
+🇬🇧 [English](ARCHITECTURE.md) | 🇩🇪 [Deutsch](ARCHITECTURE.de.md)
+
 # V4Z00 Mail Relay – Sicherheitsarchitektur und Risikobewertung
+
+[Zurück zur README](README.de.md)
+
+## Inhaltsverzeichnis
+
+- [Vertrauensgrenzen](#vertrauensgrenzen)
+- [Ansible-Integration](#ansible-integration)
+- [Secrets und Kontobindungen](#secrets-und-kontobindungen)
+- [M365 und minimale Gegenstellenrechte](#m365-und-minimale-gegenstellenrechte)
+- [Protokollierung und Reverse Proxy](#protokollierung-und-reverse-proxy)
+- [Betriebsarten und Hochverfügbarkeit](#betriebsarten-und-hochverfügbarkeit)
+- [Risiken und erforderliche Nachweise](#risiken-und-erforderliche-nachweise)
+- [Prüfstand](#prüfstand)
 
 Stand: 27.11.2026 nach erfolgreichem Docker-Pilot. UI (11001), Broker (11002),
 SMTP-Eingang (11003), Postfix-Queue und Versand (11004) laufen getrennt. Der
@@ -189,7 +204,16 @@ die UI schreibgeschützt; im eigenständigen Modus darf nur der getrennte Dienst
 eine geprüfte Revision aktivieren. Der Webserver ist optional abschaltbar.
 Ein Wechsel der Hoheit benötigt Export, Abgleich und Sicherung. Getrennte Dateien
 für Kontoprofile sind möglich; die gesamte Revision wird zusammen validiert und
-atomisch aktiviert. Es gibt keinen bidirektionalen Dateisync mit letzter-Schreiber-gewinnt.
+atomisch aktiviert.
+
+**Staging-Abgrenzung:** Der folgende Mechanismus mit unveränderlichen Policy-Revisionen
+und Hold beschreibt den Kandidaten `3978c9340ab04614d2d62551ea9575e44472f296`,
+nicht den Main-Stand `d820fecb9f7941f6ae38165868e4c7d9dffb269f`.
+Im Ansible-Modus gehört die Kontorichtlinie zur selben
+unveränderlichen Revision. Broker und Versand lösen `policy/current` je Vorgang einmal
+auf und lesen beide Dateien daraus. Der Eingang erhält weiterhin nur die vom Broker
+veröffentlichte Konfiguration ohne Kontorichtlinie. Bis zur Bestätigung aller drei
+Dienste sperrt `runtime/hold` Annahme und Versand. Es gibt keinen bidirektionalen Dateisync mit letzter-Schreiber-gewinnt.
 
 Macvlan nutzt das vorhandene richtige LAN/VLAN-Interface. Parent-Interface, Netz,
 Knotenadressen und VIP sind Betreiberparameter. Keepalived verschiebt die VIP;

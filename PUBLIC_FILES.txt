@@ -7,9 +7,12 @@
 .github/workflows/ci.yml
 .gitignore
 ARCHITECTURE.de.md
+ARCHITECTURE.md
 CHANGELOG.md
 Dockerfile
 Dockerfile.dockerignore
+INSTALL.de.md
+INSTALL.md
 LICENSE
 PUBLIC_FILES.txt
 README.de.md
