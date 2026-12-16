@@ -161,73 +161,19 @@
              + (['--profile', 'standalone'] if mailrelay_server_web_enabled and not mailrelay_server_web_read_only
                 and mailrelay_server_management_mode == 'standalone' else []) }}
 
-    - name: Define the host-side activation command
+    - name: Define one private source directory for this run
       ansible.builtin.set_fact:
-        mailrelay_server_activation_argv:
-          - python3
-          - "{{ mailrelay_server_root }}/tools/activate_revision.py"
-        mailrelay_server_activation_token: "{{ lookup('ansible.builtin.password', '/dev/null', chars=['hexdigits'], length=32) }}"
+        mailrelay_server_run_dir: >-
+          {{ mailrelay_server_root }}/activation/run-{{ lookup('ansible.builtin.password', '/dev/null', chars=['ascii_lowercase', 'digits'], length=24) }}
         mailrelay_server_pair:
           config: "{{ mailrelay_server_configuration | to_nice_yaml }}"
           policy: "{{ {'accounts': mailrelay_server_accounts} | to_nice_yaml }}"
       no_log: true
 
-    - name: Create the tools directory for the activation helper
-      ansible.builtin.file:
-        path: "{{ mailrelay_server_root }}/tools"
-        state: directory
-        owner: root
-        group: root
-        mode: '0755'
-
-    - name: Install the activation helper before changing any release file
-      ansible.builtin.copy:
-        src: "{{ mailrelay_server_source_dir }}/tools/activate_revision.py"
-        dest: "{{ mailrelay_server_root }}/tools/activate_revision.py"
-        owner: root
-        group: root
-        mode: '0644'
-
-    - name: Recover an interrupted activation and keep the confirmed release
-      ansible.builtin.command:
-        argv: >-
-          {{ mailrelay_server_activation_argv
-             + ['prepare', '--root', mailrelay_server_root, '--token', mailrelay_server_activation_token]
-             + (['--abandon-rollback'] if mailrelay_server_abandon_rollback else [])
-             + ['--'] + mailrelay_server_compose_argv }}
-        chdir: "{{ mailrelay_server_root }}"
-      changed_when: true
-      when: not ansible_check_mode and mailrelay_server_management_mode == 'ansible'
-
-    - name: Copy application-owned source files
-      ansible.builtin.copy:
-        src: "{{ mailrelay_server_source_dir }}/{{ item }}"
-        dest: "{{ mailrelay_server_root }}/"
-        owner: root
-        group: root
-        mode: preserve
-        backup: true
-      loop: [app, docker, tools, Dockerfile, requirements.txt, Dockerfile.dockerignore, compose.yml, compose.hostdata.yml, compose.macvlan.yml]
-
-    - name: Write runtime settings with a backup
-      ansible.builtin.template:
-        src: environment.j2
-        dest: "{{ mailrelay_server_root }}/.env"
-        owner: root
-        group: root
-        mode: '0600'
-        backup: true
-        force: "{{ mailrelay_server_management_mode == 'ansible' }}"
-
-    - name: Write node-specific VRRP settings
-      ansible.builtin.template:
-        src: keepalived.conf.j2
-        dest: "{{ mailrelay_server_root }}/keepalived.conf"
-        owner: root
-        group: root
-        mode: '0644'
-        backup: true
-      when: mailrelay_server_ha_enabled
+    # Check mode compares with the active files and never creates a run directory.
+    - name: Select the destination of the release files
+      ansible.builtin.set_fact:
+        mailrelay_server_release_dir: "{{ mailrelay_server_root if ansible_check_mode else mailrelay_server_run_dir }}"
 
     - name: Record configuration ownership
       ansible.builtin.copy:
@@ -237,72 +183,79 @@
         group: root
         mode: '0644'
 
-    - name: Validate and install the first standalone pair, keeping existing files
-      ansible.builtin.command:
-        argv: >-
-          {{ mailrelay_server_activation_argv + ['seed', '--root', mailrelay_server_root, '--'] + mailrelay_server_compose_argv }}
-        chdir: "{{ mailrelay_server_root }}"
-        stdin: "{{ mailrelay_server_pair | to_json }}"
-      register: mailrelay_server_seed
-      changed_when: mailrelay_server_seed.rc == 0 and (mailrelay_server_seed.stdout | from_json).switched
-      failed_when: false
-      when: not ansible_check_mode and mailrelay_server_management_mode == 'standalone'
-      no_log: true
+    - name: Deploy this release under the stack lock
+      block:
+        - name: Create the private run directory
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: directory
+            owner: root
+            group: root
+            mode: '0700'
+          loop:
+            - "{{ mailrelay_server_root }}/activation"
+            - "{{ mailrelay_server_run_dir }}"
+          when: not ansible_check_mode
 
-    - name: Require a valid standalone pair before the first start
-      ansible.builtin.assert:
-        that: mailrelay_server_seed.rc == 0
-        fail_msg: "{{ mailrelay_server_seed.stderr | default('Activation helper failed', true) }}"
-      when: not ansible_check_mode and mailrelay_server_management_mode == 'standalone'
+        - name: Copy application-owned source files
+          ansible.builtin.copy:
+            src: "{{ mailrelay_server_source_dir }}/{{ item }}"
+            dest: "{{ mailrelay_server_release_dir }}/"
+            owner: root
+            group: root
+            mode: preserve
+            directory_mode: '0755'
+          loop: [app, docker, tools, Dockerfile, requirements.txt, Dockerfile.dockerignore, compose.yml, compose.hostdata.yml, compose.macvlan.yml]
 
-    - name: Start only this standalone Compose project and wait for health
-      ansible.builtin.command:
-        argv: "{{ mailrelay_server_compose_argv + ['up', '-d', '--build', '--wait', '--wait-timeout', '180', '--force-recreate'] }}"
-        chdir: "{{ mailrelay_server_root }}"
-      register: mailrelay_server_up
-      changed_when: "'Created' in mailrelay_server_up.stderr or 'Recreated' in mailrelay_server_up.stderr or 'Started' in mailrelay_server_up.stderr"
-      when: not ansible_check_mode and mailrelay_server_management_mode == 'standalone'
-      no_log: true
+        - name: Write runtime settings
+          ansible.builtin.template:
+            src: environment.j2
+            dest: "{{ mailrelay_server_release_dir }}/.env"
+            owner: root
+            group: root
+            mode: '0600'
+            force: "{{ mailrelay_server_management_mode == 'ansible' }}"
 
-    - name: Validate, switch and confirm the Ansible-owned pair under one lock
-      ansible.builtin.command:
-        argv: >-
-          {{ mailrelay_server_activation_argv
-             + ['apply', '--root', mailrelay_server_root, '--token', mailrelay_server_activation_token, '--']
-             + mailrelay_server_compose_argv }}
-        chdir: "{{ mailrelay_server_root }}"
-        stdin: "{{ mailrelay_server_pair | to_json }}"
-      register: mailrelay_server_activation
-      changed_when: true
-      failed_when: false
-      when: not ansible_check_mode and mailrelay_server_management_mode == 'ansible'
-      no_log: true
+        - name: Write node-specific VRRP settings
+          ansible.builtin.template:
+            src: keepalived.conf.j2
+            dest: "{{ mailrelay_server_release_dir }}/keepalived.conf"
+            owner: root
+            group: root
+            mode: '0644'
+          when: mailrelay_server_ha_enabled
 
-    - name: Require a confirmed revision
-      ansible.builtin.assert:
-        that: mailrelay_server_activation.rc == 0
-        fail_msg: "{{ mailrelay_server_activation.stderr | default('Activation helper failed', true) }}"
-      when: not ansible_check_mode and mailrelay_server_management_mode == 'ansible'
+        - name: Build, validate, switch and confirm this release
+          ansible.builtin.command:
+            argv: >-
+              {{ ['python3', mailrelay_server_run_dir + '/tools/activate_revision.py', mailrelay_server_management_mode,
+                  '--root', mailrelay_server_root, '--source', mailrelay_server_run_dir]
+                 + (['--abandon-rollback'] if mailrelay_server_abandon_rollback else [])
+                 + ['--'] + mailrelay_server_compose_argv }}
+            chdir: "{{ mailrelay_server_root }}"
+            stdin: "{{ mailrelay_server_pair | to_json }}"
+          register: mailrelay_server_activation
+          changed_when: true
+          failed_when: false
+          when: not ansible_check_mode
+          no_log: true
 
-    - name: Report the confirmed revision
-      ansible.builtin.debug:
-        msg: "{{ mailrelay_server_activation.stdout | from_json }}"
-      when: not ansible_check_mode and mailrelay_server_management_mode == 'ansible'
+        - name: Require a confirmed release
+          ansible.builtin.assert:
+            that: mailrelay_server_activation.rc == 0
+            fail_msg: "{{ mailrelay_server_activation.stderr | default('Activation helper failed', true) }}"
+          when: not ansible_check_mode
 
-    - name: Stop optional web service when explicitly disabled
-      ansible.builtin.command:
-        argv: "{{ mailrelay_server_compose_argv + ['stop', 'web'] }}"
-        chdir: "{{ mailrelay_server_root }}"
-      register: mailrelay_server_web_stop
-      changed_when: "'Stopped' in mailrelay_server_web_stop.stderr"
-      when: not ansible_check_mode and not mailrelay_server_web_enabled
-
-    - name: Stop credential provisioner when not explicitly allowed
-      ansible.builtin.command:
-        argv: "{{ mailrelay_server_compose_argv + ['--profile', 'standalone', 'stop', 'provisioner'] }}"
-        chdir: "{{ mailrelay_server_root }}"
-      changed_when: false
-      when: not ansible_check_mode and (not mailrelay_server_web_enabled or mailrelay_server_web_read_only or mailrelay_server_management_mode == 'ansible')
+        - name: Report the confirmed release
+          ansible.builtin.debug:
+            msg: "{{ mailrelay_server_activation.stdout | from_json }}"
+          when: not ansible_check_mode
+      always:
+        - name: Remove the private run directory
+          ansible.builtin.file:
+            path: "{{ mailrelay_server_run_dir }}"
+            state: absent
+          when: not ansible_check_mode
 
     - name: Report verified project container state
       ansible.builtin.command:

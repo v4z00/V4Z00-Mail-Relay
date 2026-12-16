@@ -27,6 +27,20 @@ nicht allein mit der bisherigen Dateiablage; die Rolle übernimmt sie als ersten
 Rückfallstand. Neu erstellte Container einplanen. Standalone-Läufe überschreiben die
 Kontorichtlinie nicht mehr mit `mailrelay_server_accounts`.
 
+**Staging follow-up (review H1–H3, M1–M3):** Deployments stage each run separately,
+check the running image IDs and restore them without moving shared image tags.
+Changes to delivery accounts or restrictions require an empty queue. Unchanged
+bindings keep queued mail. The VIP health probe respects the SMTP hold. Postfix
+receives DATA only after accepting all recipients; the pilot verifies the original
+egress container before sending and restoring it.
+
+**Staging-Nachtrag (Review H1–H3, M1–M3):** Jeder Lauf erhält eigene Release-Dateien.
+Der Rückweg prüft und nutzt die laufenden Image-IDs ohne gemeinsame Tags umzuhängen.
+Geänderte Versandkonten oder engere Freigaben erfordern eine leere Queue. Bei
+unveränderter Bindung bleibt die Queue erhalten. Die VIP-Prüfung beachtet den
+SMTP-Hold. Postfix erhält DATA erst nach Annahme aller Empfänger; der Pilot prüft
+vor Versand und Rückgabe die Identität des ursprünglichen Egress-Containers.
+
 ## 0.2.6 – 2026-12-16
 
 The web API now requires a relay-specific admin token for reads and mutations,

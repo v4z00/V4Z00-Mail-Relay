@@ -16,6 +16,8 @@ from app.revisions import Revisions
 from app.validate_operator import main as validate_operator
 
 SOURCE = Path.cwd()
+# The stand-in needs no site packages; a bare start keeps its many calls fast.
+BARE_PYTHON = getattr(sys, "_base_executable", sys.executable)
 COMPOSE = ["docker", "compose", "-f", "compose.yml", "-f", "compose.hostdata.yml"]
 
 
@@ -31,15 +33,17 @@ def policy_text(config, **changes):
 
 
 class Host:
-    def __init__(self, path):
-        self.root, self.docker = path / "stack", path / "docker"
+    def __init__(self, path, docker=None):
+        path.mkdir(exist_ok=True)
+        self.path, self.root, self.runs = path, path / "stack", 0
+        self.docker = docker or path / "docker"
         for name in ("policy", "managed", "runtime", "status", "data/config"):
             (self.root / name).mkdir(parents=True)
-        self.docker.mkdir()
+        self.docker.mkdir(exist_ok=True)
         binary = path / "bin"
         binary.mkdir()
         (binary / "docker").write_text(
-            f'#!/bin/sh\nexec "{sys.executable}" "{SOURCE}/tests/fake_docker.py" "$@"\n'
+            f'#!/bin/sh\nexec "{BARE_PYTHON}" -I -S "{SOURCE}/tests/fake_docker.py" "$@"\n'
         )
         (binary / "docker").chmod(0o755)
         self.env = {
@@ -47,31 +51,72 @@ class Host:
             "PATH": f"{binary}:{os.environ['PATH']}",
             "FAKE_DOCKER": str(self.docker),
             "FAKE_SOURCE": str(SOURCE),
+            "FAKE_PYTHON": sys.executable,
         }
 
-    def call(self, action, pair=None, token="one", options=()):
-        command = [sys.executable, str(SOURCE / "tools/activate_revision.py"), action]
-        command += ["--root", str(self.root), "--token", token, *options, "--"]
+    def copy(self, release):
+        """What the role does first: a complete release in a private directory."""
+        self.runs += 1
+        run = self.root / f"activation/run-{self.runs}"
+        for name in ("app", "docker", "tools"):
+            (run / name).mkdir(parents=True)
+            (run / name / "marker").write_text(release)
+        names = ("compose.yml", "compose.hostdata.yml", "compose.macvlan.yml", ".env")
+        for name in (*names, "Dockerfile"):
+            (run / name).write_text(release)
+        return run
+
+    def command(self, run, options=(), mode="ansible", compose=COMPOSE):
+        command = [sys.executable, str(SOURCE / "tools/activate_revision.py"), mode]
+        command += ["--root", str(self.root), "--source", str(run), *options, "--"]
+        return command + list(compose)
+
+    def call(self, run, pair, options=(), mode="ansible", compose=COMPOSE):
         return subprocess.run(
-            command + COMPOSE,
-            input=json.dumps(pair) if pair else None,
+            self.command(run, options, mode, compose),
+            input=json.dumps(dict(zip(("config", "policy"), pair, strict=True))),
             env=self.env,
             capture_output=True,
             text=True,
             check=False,
         )
 
-    def deploy(self, config, policy, release="new"):
-        prepared = self.call("prepare")
-        assert prepared.returncode == 0, prepared.stderr
-        (self.root / "compose.yml").write_text(release)
-        return self.call("apply", {"config": config, "policy": policy})
+    def deploy(self, config, policy, release="new", **options):
+        return self.call(self.copy(release), (config, policy), **options)
+
+    def releases(self):
+        """Release markers of all active files and running containers."""
+        names = ("compose.yml", ".env", "Dockerfile", "app/marker", "tools/marker")
+        found = {(self.root / name).read_text() for name in names}
+        return found | {data["release"] for data in self.containers().values()}
+
+    def containers(self):
+        return self.state()["projects"].get(str(self.root), {})
+
+    def images(self):
+        return {name: data["image"] for name, data in self.containers().items()}
 
     def current(self):
         return Revisions(self.root / "policy").get().id
 
     def state(self):
         return json.loads((self.docker / "state.json").read_text())
+
+    def change(self, function):
+        state = self.state()
+        function(state)
+        (self.docker / "state.json").write_text(json.dumps(state))
+
+    def legacy(self, pair, release="legacy"):
+        """A running stack from before revisions and activation state existed."""
+        run = self.copy(release)
+        for path in run.iterdir():
+            path.rename(self.root / path.name)
+        (self.root / "activation").rename(self.path / "unused")
+        (self.root / "managed/active.yml").write_text(pair[0])
+        (self.root / "policy/accounts.yml").write_text(pair[1])
+        for action in ("build", "up"):
+            subprocess.run([*COMPOSE, action], cwd=self.root, env=self.env, check=True)
 
     def held(self):
         return (self.root / "runtime/hold").exists()
@@ -91,7 +136,7 @@ class Host:
 def host(tmp_path, monkeypatch):
     # Confirmation retries would only slow down the deliberate failures.
     monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
-    return Host(tmp_path)
+    return Host(tmp_path / "host")
 
 
 @pytest.fixture
@@ -138,8 +183,9 @@ def test_invalid_pair_fails_before_activation(host, pairs, config, case):
     assert result.returncode and "active revision unchanged" in result.stderr
     assert host.evidence() == before and not host.held()
     assert not {"stop", "up"} & set(host.log()[len(steps) :])
-    # Files and image tags of the confirmed release are back as well.
-    assert host.state()["images"]["worker:1"] == "new"
+    # Building never moves the host-wide tag or a file of the running release.
+    assert "worker:1" not in host.state()["images"]
+    assert host.releases() == {"new"}
     assert "example.org" not in result.stderr
 
 
@@ -151,10 +197,11 @@ def test_interrupted_run_returns_to_confirmed_pair(host, pairs, step):
     (host.docker / ("kill-" + step)).touch()
     assert host.deploy(*pairs[1], release="next").returncode == -signal.SIGKILL
     assert host.held()
-    assert host.call("prepare").returncode == 0
+    # The next run first restores the confirmed release, even if it fails itself.
+    assert host.deploy("hostname: [", pairs[0][1], release="broken").returncode
     assert host.evidence() == before and not host.held()
     assert host.state()["loaded"] == host.current()
-    assert (host.root / "compose.yml").read_text() == "confirmed"
+    assert host.releases() == {"confirmed"}
     assert (host.docker / "queue").read_text() == "{}\n"
 
 
@@ -165,7 +212,7 @@ def test_failed_healthcheck_restores_previous_release(host, pairs):
     result = host.deploy(*pairs[1], release="next")
     assert result.returncode and "previous release restored" in result.stderr
     assert host.evidence() == before and not host.held()
-    assert (host.root / "compose.yml").read_text() == "confirmed"
+    assert host.releases() == {"confirmed"}
 
 
 def test_failed_rollback_keeps_hold_until_repair(host, pairs):
@@ -173,10 +220,8 @@ def test_failed_rollback_keeps_hold_until_repair(host, pairs):
     (host.docker / "fail-up").write_text("3")
     assert "rollback failed" in host.deploy(*pairs[1]).stderr
     assert host.held()
-    assert "SMTP stays held" in host.call("prepare").stderr and host.held()
-    assert host.call("prepare", options=["--abandon-rollback"]).returncode == 0
-    assert host.held()
-    result = host.call("apply", dict(zip(("config", "policy"), pairs[1], strict=True)))
+    assert "SMTP stays held" in host.deploy(*pairs[1]).stderr and host.held()
+    result = host.deploy(*pairs[1], options=["--abandon-rollback"])
     assert result.returncode == 0 and not host.held()
 
 
@@ -186,67 +231,183 @@ def test_failed_first_installation_never_opens_traffic(host, pairs):
     assert result.returncode and "SMTP stays held" in result.stderr
     assert host.held() and not (host.root / "policy/current").is_symlink()
     # The failed files must not be mistaken for a confirmed release.
-    assert host.call("prepare").returncode == 0
+    (host.docker / "fail-up").write_text("1")
+    assert "no previous release" in host.deploy(*pairs[0]).stderr
     assert not (host.root / "activation/release").exists()
     assert host.deploy(*pairs[0]).returncode == 0 and not host.held()
 
 
 def test_existing_stack_is_the_first_rollback_release(host, pairs):
-    (host.root / "compose.yml").write_text("legacy")
-    (host.root / "managed/active.yml").write_text(pairs[0][0])
-    (host.root / "policy/accounts.yml").write_text(pairs[0][1])
+    host.legacy(pairs[0])
+    before = host.images()
+    # Queued mail with an unchanged account must not block the upgrade.
+    (host.docker / "queue").write_text("{}\n")
     (host.docker / "fail-up").write_text("1")
     result = host.deploy(*pairs[1])
     assert "previous release restored" in result.stderr
-    assert (host.root / "compose.yml").read_text() == "legacy"
+    assert host.releases() == {"legacy"} and host.images() == before
     assert (host.root / "managed/active.yml").read_text() == pairs[0][0]
-    assert host.state()["loaded"] == "legacy"
-    assert host.state()["running_image"] == "old" and not host.held()
+    assert host.state()["loaded"] == "legacy" and not host.held()
     assert host.deploy(*pairs[1]).returncode == 0
+    assert host.releases() == {"new"}
+    assert (host.docker / "queue").read_text() == "{}\n"
     assert len(list((host.root / "policy/revisions").iterdir())) == 2
 
 
-def test_removed_profile_requires_an_empty_queue(host, config, pairs):
-    changed = config.model_copy(deep=True)
-    changed.profiles[0].id = changed.hosts[0].profile = changed.default_profile = "new"
-    target = (dump(changed), policy_text(changed))
+@pytest.mark.parametrize("legacy", [False, True])
+def test_rollback_uses_running_image_ids_and_spares_the_neighbour(
+    host, tmp_path, pairs, legacy
+):
+    if legacy:
+        host.legacy(pairs[0])
+    else:
+        assert host.deploy(*pairs[0], release="first").returncode == 0
+    neighbour = Host(tmp_path / "neighbour", host.docker)
+    neighbour.legacy(pairs[0], release="other")
+    tags = {k: v for k, v in host.state()["images"].items() if ":stack" not in k}
+    before, other = host.images(), neighbour.images()
+    assert before != other and set(tags.values()) == set(other.values())
+    (host.docker / "fail-up").write_text("1")
+    assert "restored" in host.deploy(*pairs[1], release="second").stderr
+    assert host.images() == before and neighbour.images() == other
+    assert host.deploy(*pairs[1], release="third").returncode == 0
+    assert neighbour.images() == other
+    now = {k: v for k, v in host.state()["images"].items() if ":stack" not in k}
+    assert now == tags
+
+
+def test_unclear_running_image_stops_before_the_switch(host, pairs):
+    host.legacy(pairs[0])
+    host.change(lambda state: state["projects"][str(host.root)].pop("queue"))
+    result = host.deploy(*pairs[1])
+    assert "service queue is not clear" in result.stderr
+    assert not host.held() and host.releases() == {"legacy"}
+    assert host.deploy(*pairs[1], options=["--abandon-rollback"]).returncode == 0
+
+
+def test_old_image_tags_of_this_stack_are_removed(host, pairs):
+    for number in range(4):
+        assert host.deploy(*pairs[number % 2], release=str(number)).returncode == 0
+    tags = [name for name in host.state()["images"] if ":stack" in name]
+    # Two images each for the active and the previous release.
+    assert len(tags) == 4 and len(host.state()["images"]) == 4
+
+
+def test_rollback_removes_a_newly_added_vip_holder(host, pairs):
     assert host.deploy(*pairs[0]).returncode == 0
-    before = host.evidence()
+    (host.docker / "fail-up").write_text("1")
+    overlay = [*COMPOSE, "-f", "compose.macvlan.yml"]
+    assert "restored" in host.deploy(*pairs[1], compose=overlay).stderr
+    assert "keepalived" not in host.containers()
+
+
+def changed_route(config, case):
+    changed, policy = config.model_copy(deep=True), {}
+    profile = changed.profiles[0]
+    if case == "profile":
+        profile.id = changed.hosts[0].profile = changed.default_profile = "new"
+    elif case == "server":
+        profile.server = "other.example.org"
+    elif case == "login":
+        profile.username, profile.secret_file = "other", "/run/secrets/other"
+    elif case == "sender":
+        policy = {"senders": ["host@example.org"]}
+    elif case == "recipient":
+        policy = {"recipients": ["only@example.org"]}
+    return dump(changed), policy_text(changed, **policy)
+
+
+@pytest.mark.parametrize("case", ["profile", "server", "login", "sender", "recipient"])
+@pytest.mark.parametrize("legacy", [False, True])
+def test_changed_delivery_requires_an_empty_queue(host, config, pairs, case, legacy):
+    target = changed_route(config, case)
+    if legacy:
+        host.legacy(pairs[0])
+    else:
+        assert host.deploy(*pairs[0]).returncode == 0
+    before = host.containers()
     (host.docker / "queue").write_text("{}\n")
-    assert "queue is not provably empty" in host.deploy(*target).stderr
-    assert host.evidence() == before and not host.held()
+    result = host.deploy(*target)
+    assert "queue is not provably empty" in result.stderr
+    assert "example.org" not in result.stderr
+    assert host.containers() == before and not host.held()
     (host.docker / "queue").unlink()
     assert host.deploy(*target).returncode == 0
 
 
-def test_parallel_and_stale_applies_are_rejected(host, pairs):
-    assert host.deploy(*pairs[0]).returncode == 0
+def test_wider_permissions_keep_the_queue(host, config, pairs):
+    (host.docker / "queue").write_text("{}\n")
+    narrow = policy_text(config, recipients=["a@example.org"])
+    assert host.deploy(dump(config), narrow).returncode == 0
+    wider = policy_text(config, recipients=["a@example.org", "b@example.org"])
+    assert host.deploy(dump(config), wider).returncode == 0
+    rotated = config.model_copy(deep=True)
+    rotated.profiles[0].name = "Renamed"
+    assert host.deploy(dump(rotated), policy_text(rotated)).returncode == 0
+
+
+def test_interleaved_runs_activate_exactly_one_release(host, pairs):
+    assert host.deploy(*pairs[0], release="base").returncode == 0
+    first, second = host.copy("A"), host.copy("B")
+    # A finishes copying only after B has started; both remain complete.
+    (first / "compose.yml").write_text("A")
+    assert host.call(second, pairs[1]).returncode == 0
+    assert host.releases() == {"B"}
+    assert host.call(first, pairs[0]).returncode == 0
+    assert host.releases() == {"A"}
+
+
+def test_run_during_a_build_is_rejected_without_changes(host, pairs):
+    assert host.deploy(*pairs[0], release="base").returncode == 0
     before = host.evidence()
-    pair = dict(zip(("config", "policy"), pairs[1], strict=True))
-    assert host.call("prepare", token="one").returncode == 0
-    assert host.call("prepare", token="two").returncode == 0
-    assert "Another deployment" in host.call("apply", pair, token="one").stderr
     with (host.root / "activation/lock").open("r+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        assert "is running" in host.call("apply", pair, token="two").stderr
-    assert host.evidence() == before
-    assert host.call("apply", pair, token="two").returncode == 0
+        assert "is running" in host.deploy(*pairs[1], release="B").stderr
+    assert host.evidence() == before and host.releases() == {"base"}
+
+
+@pytest.mark.parametrize("mode", ["ansible", "standalone"])
+def test_parallel_processes_never_mix_releases(host, pairs, mode):
+    assert host.deploy(*pairs[0], release="base", mode=mode).returncode == 0
+    processes = []
+    for index, release in enumerate("ABCD"):
+        command = host.command(host.copy(release), mode=mode)
+        process = subprocess.Popen(
+            command, env=host.env, stdin=subprocess.PIPE, stderr=subprocess.PIPE
+        )
+        pair = dict(zip(("config", "policy"), pairs[index % 2], strict=True))
+        process.stdin.write(json.dumps(pair).encode())
+        process.stdin.close()
+        processes.append(process)
+    errors = [process.stderr.read() for process in processes]
+    codes = [process.wait() for process in processes]
+    assert 0 in codes
+    assert all(b"is running" in e for e, c in zip(errors, codes, strict=True) if c)
+    releases = host.releases()
+    if mode == "standalone":
+        assert (host.root / ".env").read_text() == "base"
+        releases.discard("base")
+    assert len(releases) == 1 and not host.held()
 
 
 def test_standalone_seed_validates_once_and_keeps_local_files(host, pairs):
-    broken = {"config": pairs[0][0], "policy": "accounts: []"}
-    (host.root / "compose.yml").write_text("new")
-    assert host.call("seed", broken).returncode
+    broken = host.deploy(pairs[0][0], "accounts: []", mode="standalone")
+    assert broken.returncode
     files = ["policy/accounts.yml", "managed/active.yml", "data/config/draft.yml"]
     assert not any((host.root / name).exists() for name in files)
-    first, second = (dict(zip(("config", "policy"), p, strict=True)) for p in pairs)
-    assert json.loads(host.call("seed", first).stdout)["switched"]
-    for name in files:
+    assert not (host.root / "compose.yml").exists()
+    assert host.deploy(*pairs[0], mode="standalone").returncode == 0
+    for name in (*files, ".env"):
         with (host.root / name).open("a") as stream:
             stream.write("# local change\n")
-    before = [(host.root / name).read_bytes() for name in files]
-    assert not json.loads(host.call("seed", second).stdout)["switched"]
-    assert [(host.root / name).read_bytes() for name in files] == before
+    before = [(host.root / name).read_bytes() for name in (*files, ".env")]
+    images = host.images()
+    (host.docker / "fail-up").write_text("1")
+    failed = host.deploy(*pairs[1], release="next", mode="standalone")
+    assert "previous release restored" in failed.stderr and host.images() == images
+    assert host.deploy(*pairs[1], release="next", mode="standalone").returncode == 0
+    assert [(host.root / name).read_bytes() for name in (*files, ".env")] == before
+    assert not host.held()
 
 
 def test_revision_is_resolved_once_and_tampering_is_rejected(host, pairs):
@@ -276,48 +437,70 @@ def test_validator_requires_both_explicit_paths(tmp_path):
 # Pilot marker ------------------------------------------------------------------
 
 
+PILOT_CASES = {
+    # case: (succeeds, enqueued, egress started)
+    "fresh": (True, 1, 1),
+    "marker": (False, 0, 0),
+    "unclear": (False, 1, 1),
+    "stopped": (False, 0, 0),
+    "stop-failed": (False, 0, 0),
+    "ps-failed": (False, 0, 0),
+    "inspect-failed": (False, 0, 0),
+    "replaced": (False, 0, 0),
+}
+
+
 @pytest.mark.skipif(not shutil.which("ansible-playbook"), reason="ansible-core missing")
-@pytest.mark.parametrize("case", ["fresh", "marker", "unclear", "stopped"])
-def test_pilot_uses_one_root_and_only_restores_its_own_stop(host, tmp_path, case):
-    play = yaml.safe_load((SOURCE / "ansible/pilot-test.yml").read_text())[0]
+@pytest.mark.parametrize("legacy_root", [False, True])
+@pytest.mark.parametrize("case", PILOT_CASES)
+def test_pilot_uses_one_root_and_only_restores_its_own_stop(
+    host, tmp_path, pairs, case, legacy_root
+):
+    host.legacy(pairs[0])
+    (host.docker / "log").unlink()
+    playbook = Path(os.environ.get("PILOT_PLAYBOOK", SOURCE / "ansible/pilot-test.yml"))
+    play = yaml.safe_load(playbook.read_text())[0]
     block = next(task for task in play["tasks"] if "block" in task)
     variables = {**play["vars"], "mailrelay_server_root": str(host.root)}
-    # A deviating legacy root must not influence the marker check.
-    other = tmp_path / "other/status"
-    other.mkdir(parents=True)
-    (other / "mail-attempted").touch()
-    variables |= {"mailrelay_root": str(other.parent), "mailrelay_send_test": True}
-    variables |= {"mailrelay_send_on": "localhost", "mailrelay_pilot_recipient": "a@b"}
+    if legacy_root:
+        # A deviating legacy root must not influence the marker check.
+        other = tmp_path / "other/status"
+        other.mkdir(parents=True)
+        (other / "mail-attempted").touch()
+        variables["mailrelay_root"] = str(other.parent)
+    variables |= {"mailrelay_send_test": True, "mailrelay_send_on": "localhost"}
+    variables["mailrelay_pilot_recipient"] = "a@b"
     marker = host.root / "status/mail-attempted"
+    files = {
+        "unclear": ("fail-enqueue-reply", "1"),
+        "stop-failed": ("fail-stop", "1"),
+        "ps-failed": ("fail-ps", "after:1"),
+        "inspect-failed": ("fail-inspect", "1"),
+        "replaced": ("replace-egress", ""),
+    }
+    if case in files:
+        (host.docker / files[case][0]).write_text(files[case][1])
     if case == "marker":
         marker.touch()
-    if case == "unclear":
-        (host.docker / "fail-enqueue-reply").write_text("1")
     if case == "stopped":
-        (host.docker / "state.json").write_text('{"egress": false}')
+        project = str(host.root)
+        host.change(
+            lambda state: state["projects"][project]["egress"].update(state="exited")
+        )
     (tmp_path / "tools").symlink_to(SOURCE / "tools")
     (tmp_path / "ansible").mkdir()
     derived = tmp_path / "ansible/pilot.yml"
-    derived.write_text(
-        json.dumps(
-            [
-                {
-                    "hosts": "localhost",
-                    "connection": "local",
-                    "gather_facts": False,
-                    "vars": variables,
-                    "tasks": [block],
-                }
-            ]
-        )
-    )
+    data = {"hosts": "localhost", "connection": "local", "gather_facts": False}
+    derived.write_text(json.dumps([{**data, "vars": variables, "tasks": [block]}]))
     command = ["ansible-playbook", "-i", "localhost,", str(derived)]
     command += ["-e", f"ansible_python_interpreter={sys.executable}"]
     result = subprocess.run(
         command, env=host.env, capture_output=True, text=True, check=False
     )
     log = host.log() if (host.docker / "log").exists() else []
-    assert (result.returncode == 0) == (case == "fresh"), result.stdout
-    assert log.count("enqueue") == (1 if case in ("fresh", "unclear") else 0)
-    assert log.count("start") == log.count("stop") == log.count("enqueue")
-    assert marker.exists() == (case != "stopped")
+    succeeds, enqueued, started = PILOT_CASES[case]
+    assert (result.returncode == 0) == succeeds, result.stdout
+    assert (log.count("enqueue"), log.count("start")) == (enqueued, started)
+    assert marker.exists() == (case == "marker" or enqueued == 1)
+    if case in ("stop-failed", "ps-failed", "inspect-failed", "replaced"):
+        assert "Egress state is unclear" in result.stdout

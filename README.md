@@ -163,15 +163,19 @@ In Ansible mode the mail configuration and the account policy form one immutable
 revision below `policy/revisions/`. The role validates exactly this pair in the new
 image, without network or credentials. It then pauses SMTP, switches the
 `policy/current` reference and waits until broker, ingress and egress report the new
-revision. Clients receive a temporary `451` during this time and mail stays queued.
+revision. Clients can see temporary `451` replies or connection failures and should retry.
+The Keepalived probe excludes a held node; the internal start probe remains available.
+Queued mail stays on its original node.
 Invalid input leaves the active revision unchanged. If the containers do not become
 healthy or the run is interrupted, the same or the next run returns to the last
 confirmed files, images and revision. The queue volume is kept. An unfinished
 activation keeps SMTP on hold until then, including after a host reboot.
 
 Applying the role recreates the project containers even when the revision has not
-changed. Removing a delivery profile requires an empty queue because mail queued for
-that profile could no longer be delivered. Each HA node activates separately. If the
+changed. Before removing a profile, changing a delivery account or tightening an existing
+sender or recipient policy, drain the queue on that node. An upgrade with unchanged
+delivery bindings keeps the queue. Preserve the existing Compose project name, so it
+still points at the same queue volume. The role saves running image IDs for rollback. Each HA node activates separately. If the
 previous release can no longer start, correct the cause or set
 `mailrelay_server_abandon_rollback: true` for one run to repair forward. The check
 covers schema and bindings; it does not test the provider login.

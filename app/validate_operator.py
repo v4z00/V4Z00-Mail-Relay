@@ -4,12 +4,43 @@ Both paths are mandatory. A default would silently validate against the policy
 that is active already.
 """
 
+import hashlib
 import json
 import sys
 from pathlib import Path
 
 from .config import revision
 from .revisions import Pair
+
+
+# Credentials may be rotated. These fields decide which account sends the mail.
+BINDING = (
+    "kind",
+    "server",
+    "port",
+    "security",
+    "username",
+    "tenant_id",
+    "client_id",
+    "secret_file",
+)
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value).encode()).hexdigest()
+
+
+def routes(pair):
+    """Comparable facts without addresses, hosts or account names."""
+    accounts = {account.profile.id: account for account in pair.bindings.accounts}
+    return {
+        profile.id: {
+            "binding": digest([getattr(profile, field) for field in BINDING]),
+            "senders": sorted(map(digest, accounts[profile.id].senders)),
+            "recipients": sorted(map(digest, accounts[profile.id].recipients)),
+        }
+        for profile in pair.config.profiles
+    }
 
 
 def main(arguments):
@@ -24,7 +55,8 @@ def main(arguments):
             {
                 "pair": pair.id,
                 "runtime": revision(pair.runtime),
-                "profiles": [profile.id for profile in pair.config.profiles],
+                "default": pair.config.default_profile,
+                "routes": routes(pair),
             }
         )
     )

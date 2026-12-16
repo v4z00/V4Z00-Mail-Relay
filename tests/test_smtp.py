@@ -6,6 +6,7 @@ import ssl
 from datetime import datetime, timedelta, timezone
 from email import policy
 from email.parser import BytesParser
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -20,10 +21,12 @@ from app.config import dump
 from app.revisions import Revisions, pair_id
 from app.smtp import (
     MAX_HANDOFF,
+    MAX_RECIPIENTS,
     Configuration,
     Egress,
     Ingress,
     MessageTooLarge,
+    Readiness,
     Tokens,
     deliver,
     prepare_message,
@@ -382,3 +385,77 @@ def test_egress_reads_one_revision_and_reports_it(config, tmp_path):
     assert len(sent) == 1
     (tmp_path / "current").unlink()
     assert asyncio.run(handler.handle_NOOP(None, None, None, "")).startswith("451")
+
+
+def test_hold_blocks_only_the_vip_probe(tmp_path):
+    readiness = Readiness(None, hold=tmp_path / "hold")
+    assert readiness.status("/") == readiness.status("/vip") == 503
+    readiness.ready = True
+    assert readiness.status("/") == readiness.status("/vip") == 200
+    (tmp_path / "hold").touch()
+    assert readiness.status("/") == 200 and readiness.status("/vip") == 503
+    assert "8081/vip " in Path("docker/check-relay.sh").read_text()
+
+
+class LocalQueue:
+    def __init__(self):
+        self.refusal, self.queued = None, []
+
+    async def handle_RCPT(self, server, session, envelope, address, options):
+        if self.refusal and address.startswith("refused"):
+            return self.refusal
+        envelope.rcpt_tos.append(address)
+        return "250 OK"
+
+    async def handle_DATA(self, server, session, envelope):
+        self.queued.append(list(envelope.rcpt_tos))
+        return "250 OK"
+
+
+@pytest.mark.parametrize(
+    "refusal,expected", [("452 4.3.1", "451"), ("550 5.1.1", "550")]
+)
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_mixed_recipients_are_queued_completely_or_not_at_all(
+    config, tmp_path, monkeypatch, refusal, expected, position
+):
+    queue = LocalQueue()
+    queue.refusal = refusal + " synthetic"
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    monkeypatch.setenv("QUEUE_PORT", str(port))
+    path = tmp_path / "active.yml"
+    path.write_text(dump(config))
+    recipients = ["one@example.org", "two@example.org"]
+    recipients.insert(position, "refused@example.org")
+    envelope = SimpleNamespace(
+        mail_from="a@example.org",
+        rcpt_tos=recipients,
+        original_content=b"Subject: t\r\n\r\n.b\r\n",
+    )
+    session = SimpleNamespace(peer=("127.0.0.1", 1))
+    handler = Ingress(Configuration(path), hold=tmp_path / "hold")
+    controller = Controller(queue, hostname="127.0.0.1", port=port)
+    controller.start()
+    try:
+        first = asyncio.run(handler.handle_DATA(None, session, envelope))
+        assert first.startswith(expected) and not queue.queued
+        # The client retries the whole message after the queue has recovered.
+        queue.refusal = None
+        retry = asyncio.run(handler.handle_DATA(None, session, envelope))
+    finally:
+        controller.stop()
+    assert retry.startswith("250") and queue.queued == [recipients]
+
+
+def test_recipients_beyond_the_queue_limit_are_deferred_before_data(config):
+    envelope = SimpleNamespace(rcpt_tos=["a@example.org"] * (MAX_RECIPIENTS - 1))
+    handler = Ingress(None)
+
+    def recipient():
+        call = handler.handle_RCPT(None, None, envelope, "b@example.org", [])
+        return asyncio.run(call)[:3]
+
+    assert [recipient(), recipient()] == ["250", "452"]
+    assert len(envelope.rcpt_tos) == MAX_RECIPIENTS

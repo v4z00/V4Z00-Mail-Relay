@@ -174,15 +174,18 @@ Im Ansible-Modus bilden Mailkonfiguration und Kontorichtlinie eine gemeinsame,
 unveränderliche Revision unter `policy/revisions/`. Die Rolle prüft genau dieses Paar
 im neuen Image ohne Netz und Zugangsdaten. Danach hält sie SMTP an, wechselt die
 Referenz `policy/current` und wartet, bis Broker, Eingang und Versand die neue Revision
-melden. Clients erhalten währenddessen ein vorübergehendes `451`, Mails bleiben in der
-Queue. Ungültige Eingaben lassen die aktive Revision unverändert. Werden die Container
+melden. Clients können vorübergehend `451` oder Verbindungsfehler sehen und sollten
+erneut zustellen. Die Keepalived-Prüfung schließt einen gesperrten Knoten aus; die
+interne Startprüfung bleibt verfügbar. Die Queue bleibt auf ihrem Knoten. Ungültige Eingaben lassen die aktive Revision unverändert. Werden die Container
 nicht bereit oder bricht der Lauf ab, stellt derselbe oder der nächste Lauf die zuletzt
 bestätigten Dateien, Images und Revision wieder her. Das Queue-Volume bleibt erhalten.
 Bis dahin hält eine unfertige Aktivierung SMTP an, auch nach einem Host-Neustart.
 
-Die Rolle erstellt die Projektcontainer auch bei unveränderter Revision neu. Zum
-Entfernen eines Versandprofils muss die Queue leer sein, weil Mails für dieses Profil
-sonst nicht mehr zustellbar wären. Jeder HA-Knoten aktiviert für sich. Startet der
+Die Rolle erstellt die Projektcontainer auch bei unveränderter Revision neu. Vor dem Entfernen eines Profils, einem Kontowechsel oder engeren Absender- bzw.
+Empfängerfreigaben die Queue je Knoten leerlaufen lassen. Bei unveränderten
+Zustellbindungen bleibt sie erhalten. Der Compose-Projektname muss gleich bleiben,
+damit der Stack weiter dasselbe Queue-Volume nutzt. Die Rolle sichert die laufenden
+Image-IDs für den Rückweg. Jeder HA-Knoten aktiviert für sich. Startet der
 vorherige Stand nicht mehr, die Ursache beheben oder für einen Lauf
 `mailrelay_server_abandon_rollback: true` setzen und vorwärts reparieren. Die Prüfung
 umfasst Schema und Bindungen, nicht die Anmeldung beim Provider.

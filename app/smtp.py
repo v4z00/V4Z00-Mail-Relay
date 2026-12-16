@@ -38,6 +38,8 @@ MAX_HANDOFF = MAX_MESSAGE + 256 * 1024
 # Loopback limit: Postfix has already accepted the message. Dot stuffing can add
 # one byte to every three-byte line; a rejection here would bounce accepted mail.
 MAX_EGRESS = 16 * 1024 * 1024
+# Postfix smtpd_recipient_limit; further recipients need another transaction.
+MAX_RECIPIENTS = 1000
 
 
 class MessageTooLarge(Exception):
@@ -93,9 +95,21 @@ def enqueue(sender, recipients, content):
     with smtplib.SMTP(
         "127.0.0.1", int(os.environ.get("QUEUE_PORT", "2525")), timeout=30
     ) as smtp:
-        refused = smtp.sendmail(sender, recipients, content)
-        if refused:
-            raise RuntimeError("Local queue refused recipient")
+        # smtplib.sendmail would queue the accepted part of a mixed recipient list.
+        # The client would then retry everybody. Send DATA for all or for nobody.
+        smtp.ehlo_or_helo_if_needed()
+        options = [f"size={len(content)}"] if smtp.has_extn("size") else []
+        code, reply = smtp.mail(sender, options)
+        if code != 250:
+            raise smtplib.SMTPSenderRefused(code, reply, sender)
+        for recipient in recipients:
+            code, reply = smtp.rcpt(recipient)
+            if code not in (250, 251):
+                smtp.rset()
+                raise smtplib.SMTPRecipientsRefused({recipient: (code, reply)})
+        code, reply = smtp.data(content)
+        if code != 250:
+            raise smtplib.SMTPDataError(code, reply)
 
 
 class Ingress:
@@ -115,6 +129,12 @@ class Ingress:
             return "451 4.3.0 Configuration unavailable"
         envelope.mail_from, envelope.mail_options = address, options
         return "250 2.1.0 Sender accepted"
+
+    async def handle_RCPT(self, server, session, envelope, address, options):
+        if len(envelope.rcpt_tos) >= MAX_RECIPIENTS:
+            return "452 4.5.3 Too many recipients"
+        envelope.rcpt_tos.append(address)
+        return "250 2.1.5 Recipient accepted"
 
     async def handle_DATA(self, server, session, envelope):
         if not self.accepting:
@@ -144,6 +164,10 @@ class Ingress:
             return "552 5.3.4 Message too large"
         except ValueError:
             return "550 5.6.0 Invalid message or configuration"
+        except smtplib.SMTPRecipientsRefused as exc:
+            if all(code >= 500 for code, _ in exc.recipients.values()):
+                return "550 5.1.3 Recipient refused; message not queued"
+            return "451 4.3.0 Queue unavailable; please retry"
         except Exception as exc:
             if getattr(exc, "smtp_code", None) == 552:
                 return "552 5.3.4 Message too large"
@@ -350,9 +374,17 @@ class Egress:
 
 
 class Readiness:
-    def __init__(self, configuration):
-        self.configuration = configuration
+    def __init__(self, configuration, hold=HOLD):
+        self.configuration, self.hold = configuration, hold
         self.ready = False
+
+    def status(self, path):
+        """Internal start probe, or `/vip`: may this node receive client traffic?
+
+        The start probe ignores the hold. Otherwise an activation would wait for
+        the release that only follows its own confirmation.
+        """
+        return 200 if self.ready and (path != "/vip" or not self.hold.exists()) else 503
 
     def run(self, stop):
         while not stop.is_set():
@@ -454,7 +486,7 @@ def main():
 
         class Health(BaseHTTPRequestHandler):
             def do_GET(self):
-                self.send_response(200 if readiness.ready else 503)
+                self.send_response(readiness.status(self.path))
                 self.end_headers()
                 body = {"revision": configuration.revision}
                 self.wfile.write(json.dumps(body).encode())

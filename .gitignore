@@ -20,3 +20,6 @@ managed/
 keepalived.conf*
 !examples/keepalived.conf
 !ansible/roles/mailrelay_server/templates/keepalived.conf.j2
+
+activation/
+compose.images.yml
