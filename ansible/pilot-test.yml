@@ -71,7 +71,8 @@
             argv: "{{ pilot_compose + ['stop', 'egress'] }}"
             chdir: "{{ pilot_root }}"
           register: pilot_egress_stop
-          changed_when: true
+          changed_when: pilot_egress_stop.rc == 0
+          failed_when: false
         - name: Find the current outbound worker after a stop attempt
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['ps', '--all', '-q', 'egress'] }}"

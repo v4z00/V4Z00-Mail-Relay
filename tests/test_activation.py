@@ -445,6 +445,7 @@ PILOT_CASES = {
     "stopped": (False, 0, 0),
     "stop-failed": (False, 0, 0),
     "ps-failed": (False, 0, 0),
+    "status-lost": (False, 1, 0),
     "inspect-failed": (False, 0, 0),
     "replaced": (False, 0, 0),
 }
@@ -475,6 +476,7 @@ def test_pilot_uses_one_root_and_only_restores_its_own_stop(
         "unclear": ("fail-enqueue-reply", "1"),
         "stop-failed": ("fail-stop", "1"),
         "ps-failed": ("fail-ps", "after:1"),
+        "status-lost": ("fail-ps", "after:2"),
         "inspect-failed": ("fail-inspect", "1"),
         "replaced": ("replace-egress", ""),
     }
@@ -502,5 +504,11 @@ def test_pilot_uses_one_root_and_only_restores_its_own_stop(
     assert (result.returncode == 0) == succeeds, result.stdout
     assert (log.count("enqueue"), log.count("start")) == (enqueued, started)
     assert marker.exists() == (case == "marker" or enqueued == 1)
-    if case in ("stop-failed", "ps-failed", "inspect-failed", "replaced"):
+    if case in (
+        "stop-failed",
+        "ps-failed",
+        "status-lost",
+        "inspect-failed",
+        "replaced",
+    ):
         assert "Egress state is unclear" in result.stdout

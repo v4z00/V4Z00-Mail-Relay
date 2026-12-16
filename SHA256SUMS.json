@@ -86,7 +86,7 @@
     },
     "ansible/pilot-test.yml": {
       "mode": "0644",
-      "sha256": "3c78af92dda91be2e518c5fd9d4c870249bd65fdf31c5bc812ca46a8731a982a"
+      "sha256": "2e8d9f88736d8b7abc8db80d2a9889d6cbdd1c255ecfe1a6ec3bb7b35f36c722"
     },
     "ansible/pilot.yml": {
       "mode": "0644",
@@ -314,7 +314,7 @@
     },
     "tests/test_activation.py": {
       "mode": "0644",
-      "sha256": "bd9761a15264e29e20a7e112887c9384f665b3802f7161518fed1f7bfc4970b4"
+      "sha256": "9b2b7beec0174e1b95155861053bdfbac9685004ea289628c1d89f226804b0e3"
     },
     "tests/test_api.py": {
       "mode": "0644",
