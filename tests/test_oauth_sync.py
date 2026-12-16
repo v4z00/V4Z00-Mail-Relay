@@ -82,6 +82,7 @@ def test_google_refresh_uses_fixed_endpoint(monkeypatch):
 def test_xoauth2_is_only_sent_after_tls(monkeypatch):
     smtp = MagicMock()
     smtp.sendmail.return_value = {}
+    smtp.esmtp_features = {}
     connection = MagicMock()
     connection.return_value.__enter__.return_value = smtp
     monkeypatch.setattr("app.smtp.smtplib.SMTP", connection)

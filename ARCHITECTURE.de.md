@@ -189,7 +189,11 @@ die UI schreibgeschützt; im eigenständigen Modus darf nur der getrennte Dienst
 eine geprüfte Revision aktivieren. Der Webserver ist optional abschaltbar.
 Ein Wechsel der Hoheit benötigt Export, Abgleich und Sicherung. Getrennte Dateien
 für Kontoprofile sind möglich; die gesamte Revision wird zusammen validiert und
-atomisch aktiviert. Es gibt keinen bidirektionalen Dateisync mit letzter-Schreiber-gewinnt.
+atomisch aktiviert. Im Ansible-Modus gehört die Kontorichtlinie zur selben
+unveränderlichen Revision. Broker und Versand lösen `policy/current` je Vorgang einmal
+auf und lesen beide Dateien daraus. Der Eingang erhält weiterhin nur die vom Broker
+veröffentlichte Konfiguration ohne Kontorichtlinie. Bis zur Bestätigung aller drei
+Dienste sperrt `runtime/hold` Annahme und Versand. Es gibt keinen bidirektionalen Dateisync mit letzter-Schreiber-gewinnt.
 
 Macvlan nutzt das vorhandene richtige LAN/VLAN-Interface. Parent-Interface, Netz,
 Knotenadressen und VIP sind Betreiberparameter. Keepalived verschiebt die VIP;

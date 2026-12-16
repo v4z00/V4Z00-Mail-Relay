@@ -168,6 +168,38 @@ verhindert einen stillen Wechsel der Konfigurationshoheit. Der
 [private Migrationsexport](tools/migration.py) erstellt einen prüfbaren Plan und
 stellt keine bestehenden Clients um. Der Client-Rollout bleibt bis zur Abnahme gesperrt.
 
+### Aktivierung und Rückweg
+
+Im Ansible-Modus bilden Mailkonfiguration und Kontorichtlinie eine gemeinsame,
+unveränderliche Revision unter `policy/revisions/`. Die Rolle prüft genau dieses Paar
+im neuen Image ohne Netz und Zugangsdaten. Danach hält sie SMTP an, wechselt die
+Referenz `policy/current` und wartet, bis Broker, Eingang und Versand die neue Revision
+melden. Clients erhalten währenddessen ein vorübergehendes `451`, Mails bleiben in der
+Queue. Ungültige Eingaben lassen die aktive Revision unverändert. Werden die Container
+nicht bereit oder bricht der Lauf ab, stellt derselbe oder der nächste Lauf die zuletzt
+bestätigten Dateien, Images und Revision wieder her. Das Queue-Volume bleibt erhalten.
+Bis dahin hält eine unfertige Aktivierung SMTP an, auch nach einem Host-Neustart.
+
+Die Rolle erstellt die Projektcontainer auch bei unveränderter Revision neu. Zum
+Entfernen eines Versandprofils muss die Queue leer sein, weil Mails für dieses Profil
+sonst nicht mehr zustellbar wären. Jeder HA-Knoten aktiviert für sich. Startet der
+vorherige Stand nicht mehr, die Ursache beheben oder für einen Lauf
+`mailrelay_server_abandon_rollback: true` setzen und vorwärts reparieren. Die Prüfung
+umfasst Schema und Bindungen, nicht die Anmeldung beim Provider.
+
+Standalone übernimmt das angegebene Paar nur bei der Erstinstallation. Spätere Läufe
+behalten Kontorichtlinie, Entwurf, aktive YAML und Kontoversionen. Änderungen erfolgen
+in der UI oder in den Dateien; geänderte `mailrelay_server_accounts` wirken dort nicht.
+
+### Nachrichtengröße
+
+Clients dürfen bis zu 10 MiB senden, wie per `SIZE` angekündigt. Nach dem Header-Umbau
+nimmt das Relay bis zu 10,25 MiB für die lokale Queue an, deren eigene Grenze bei 11 MiB
+liegt. Größere Nachrichten weist es vor der Queue mit `552 5.3.4` ab. Der Versand
+vergleicht die fertige Nachricht mit der Größe, die der Provider unter TLS ankündigt,
+und meldet eine Überschreitung ohne `DATA` als dauerhaften Fehler. Ohne diese Angabe
+garantiert die lokale Annahme keine Zustellung.
+
 Das [Macvlan-/Keepalived-Overlay](compose.macvlan.yml) benötigt ein vorhandenes Netz,
 freie Knotenadressen, VIP und eine betreibereigene VRRP-Konfiguration. Automatisiertes
 HA-Deployment setzt Ansible-Hoheit für eine gemeinsame Konfigurationsquelle voraus.
@@ -230,6 +262,11 @@ python3 -m venv .venv
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -q
 node --test tests/i18n.test.cjs
 ```
+
+Compose-Kombinationen lassen sich ohne Containerstart prüfen
+(`python3 tests/compose_matrix.py docker compose`). Die CI führt außerdem Rolle,
+Rückweg und Nachrichten an der Größengrenze mit echten Containern auf einem
+Wegwerf-Runner aus.
 
 SMTP-Tests verwenden temporäre Loopback-Ports. Die Provider-Anmeldung wird
 simuliert. Die Ansible-Syntax lässt sich unabhängig prüfen:

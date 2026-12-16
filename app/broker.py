@@ -10,6 +10,7 @@ import struct
 from pathlib import Path
 from .bindings import GENERATED_CREDENTIAL, PolicyResolver
 from .config import parse, dump, revision
+from .revisions import Revisions
 from .store import atomic_write
 
 MAX_REQUEST = 256
@@ -93,17 +94,20 @@ def main():
     active = Path("/runtime/active.yml")
     activation_lock = active.parent / "activation.lock"
     activation_lock.touch(mode=0o640, exist_ok=True)
+    # A stale socket would report a healthy broker before anything is published.
+    path = Path("/ipc/activate.sock")
+    path.unlink(missing_ok=True)
     # Operator bootstrap is never supplied by the UI. Fail closed on invalid policy.
     with activation_lock.open("rb") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if mode == "ansible" or not active.exists():
+        if mode == "ansible":
+            publish(Revisions().get().config, active, mode)
+        elif not active.exists():
             publish(
                 bindings.check(parse(Path("/managed/active.yml").read_text())),
                 active,
                 mode,
             )
-    path = Path("/ipc/activate.sock")
-    path.unlink(missing_ok=True)
     with socket.socket(socket.AF_UNIX) as server:
         server.bind(str(path))
         os.chmod(path, 0o660)

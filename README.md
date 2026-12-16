@@ -157,6 +157,38 @@ reading it. Set `mailrelay_server_apply: true` and an explicit
 [Private migration export](tools/migration.py) creates a reviewable plan and does
 not switch existing client systems. Client rollout remains guarded until accepted.
 
+### Activation and rollback
+
+In Ansible mode the mail configuration and the account policy form one immutable
+revision below `policy/revisions/`. The role validates exactly this pair in the new
+image, without network or credentials. It then pauses SMTP, switches the
+`policy/current` reference and waits until broker, ingress and egress report the new
+revision. Clients receive a temporary `451` during this time and mail stays queued.
+Invalid input leaves the active revision unchanged. If the containers do not become
+healthy or the run is interrupted, the same or the next run returns to the last
+confirmed files, images and revision. The queue volume is kept. An unfinished
+activation keeps SMTP on hold until then, including after a host reboot.
+
+Applying the role recreates the project containers even when the revision has not
+changed. Removing a delivery profile requires an empty queue because mail queued for
+that profile could no longer be delivered. Each HA node activates separately. If the
+previous release can no longer start, correct the cause or set
+`mailrelay_server_abandon_rollback: true` for one run to repair forward. The check
+covers schema and bindings; it does not test the provider login.
+
+Standalone setups receive the supplied pair only on first installation. Later runs
+keep the account policy, draft, active YAML and account versions. Change them in the
+UI or in the files; changed `mailrelay_server_accounts` values are not applied.
+
+### Message size
+
+Clients may send up to 10 MiB, as announced by `SIZE`. After the header rewrite the
+relay accepts up to 10.25 MiB for the local queue, whose own limit is 11 MiB. Larger
+messages are rejected with `552 5.3.4` before queueing. Egress compares the final
+message with the size the provider announces under TLS and reports an excess as a
+permanent error without sending `DATA`. Without such an announcement, local
+acceptance does not guarantee delivery.
+
 The [Macvlan/Keepalived overlay](compose.macvlan.yml) requires an existing network,
 free node addresses, VIP and operator VRRP configuration. Automated HA deployment
 requires Ansible ownership so both nodes have one configuration source. Standalone
@@ -217,6 +249,10 @@ python3 -m venv .venv
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -q
 node --test tests/i18n.test.cjs
 ```
+
+Compose combinations can be rendered without starting a container
+(`python3 tests/compose_matrix.py docker compose`). CI also runs the role, a
+rollback and size-limit messages against real containers on a disposable runner.
 
 SMTP tests bind temporary loopback ports. Provider authentication is simulated.
 Ansible syntax can be checked independently:

@@ -17,7 +17,17 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
 from app.config import dump
-from app.smtp import Configuration, Ingress, Egress, prepare_message, deliver, Tokens
+from app.revisions import Revisions, pair_id
+from app.smtp import (
+    MAX_HANDOFF,
+    Configuration,
+    Egress,
+    Ingress,
+    MessageTooLarge,
+    Tokens,
+    deliver,
+    prepare_message,
+)
 
 
 def test_sender_and_route_spoofing_are_replaced(config):
@@ -200,3 +210,175 @@ def test_outgoing_starttls_is_mandatory(config, monkeypatch):
             Tokens(),
         )
     smtp.sendmail.assert_not_called()
+
+
+def ingress_result(config, tmp_path, content, queue):
+    path = tmp_path / "active.yml"
+    path.write_text(dump(config))
+    envelope = SimpleNamespace(
+        mail_from="a@example.org", rcpt_tos=["b@example.org"], original_content=content
+    )
+    session = SimpleNamespace(peer=("127.0.0.1", 1))
+    handler = Ingress(Configuration(path), queue, hold=tmp_path / "hold")
+    return asyncio.run(handler.handle_DATA(None, session, envelope))
+
+
+@pytest.mark.parametrize("line", [b"x" * 70 + b"\r\n", b".dot\r\n", b".\r\n"])
+@pytest.mark.parametrize("difference", [-1, 0, 1])
+def test_handoff_limit_includes_rewritten_headers(config, tmp_path, line, difference):
+    header = b"Subject: " + b"word " * 40 + b"\r\n\r\n"
+    overhead = len(prepare_message(header, config.hosts[0], config, "127.0.0.1"))
+    space = MAX_HANDOFF + difference - overhead
+    lines = space // len(line) - 1
+    rest = space - lines * len(line)
+    content = header + line * lines + b"y" * (rest - 2) + b"\r\n"
+    queued = []
+    result = ingress_result(
+        config, tmp_path, content, lambda *args: queued.append(args[2])
+    )
+    if difference > 0:
+        assert result.startswith("552 5.3.4") and not queued
+    else:
+        assert result.startswith("250") and len(queued[0]) == MAX_HANDOFF + difference
+
+
+@pytest.mark.parametrize("code,expected", [(552, "552 5.3.4"), (452, "451")])
+def test_queue_size_rejection_is_permanent(config, tmp_path, code, expected):
+    def refuse(*args):
+        raise smtplib.SMTPSenderRefused(code, b"synthetic", "a@example.org")
+
+    result = ingress_result(config, tmp_path, b"Subject: t\r\n\r\nb\r\n", refuse)
+    assert result.startswith(expected)
+
+
+def test_hold_defers_ingress_and_egress(config, tmp_path):
+    hold = tmp_path / "hold"
+    hold.touch()
+    queued = []
+    result = ingress_result(
+        config, tmp_path, b"Subject: t\r\n\r\nb", lambda *args: queued.append(args)
+    )
+    handler = Egress(None, lambda *args: queued.append(args), hold=hold)
+    assert result.startswith("451") and not queued
+    assert asyncio.run(handler.handle_DATA(None, None, None)).startswith("451")
+    assert not queued
+
+
+class Provider:
+    """SMTP provider that announces its real SIZE only under TLS."""
+
+    def __init__(self):
+        self.mail, self.received = 0, []
+
+    async def handle_EHLO(self, server, session, envelope, hostname, responses):
+        session.host_name = hostname
+        if not session.ssl:
+            responses = [r for r in responses if "SIZE" not in r]
+            responses.insert(1, "250-SIZE 10")
+        return responses
+
+    async def handle_MAIL(self, server, session, envelope, address, options):
+        self.mail += 1
+        envelope.mail_from = address
+        return "250 OK"
+
+    async def handle_DATA(self, server, session, envelope):
+        self.received.append(envelope.original_content)
+        return "250 OK"
+
+
+@pytest.mark.parametrize("difference", [-1, 0, 1])
+def test_provider_size_is_checked_after_tls_without_data(
+    config, tls, monkeypatch, tmp_path, difference
+):
+    provider = Provider()
+    limit = 4096
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    controller = Controller(
+        provider,
+        hostname="127.0.0.1",
+        port=port,
+        tls_context=tls[0],
+        require_starttls=True,
+        data_size_limit=limit,
+    )
+    monkeypatch.setattr("app.smtp.ssl.create_default_context", lambda: tls[1])
+    config.profiles[0].server = "localhost"
+    config.profiles[0].port = port
+    path = tmp_path / "active.yml"
+    path.write_text(dump(config))
+    # The internal route header must not count against the provider limit.
+    final = b"Subject: size\r\n\r\n"
+    space = limit + difference - len(final)
+    lines = space // 64 - 1
+    final += (b"x" * 62 + b"\r\n") * lines
+    final += b"y" * (space - lines * 64 - 2) + b"\r\n"
+    envelope = SimpleNamespace(
+        mail_from="a@example.org",
+        rcpt_tos=["b@example.org"],
+        original_content=b"X-V4Z00-Route: smtp\r\n" + final,
+    )
+    handler = Egress(Configuration(path), hold=tmp_path / "hold")
+    controller.start()
+    try:
+        result = asyncio.run(handler.handle_DATA(None, None, envelope))
+    finally:
+        controller.stop()
+    if difference > 0:
+        assert result.startswith("552 5.3.4")
+        assert provider.mail == 0 and not provider.received
+    else:
+        assert result.startswith("250") and provider.received == [final]
+
+
+@pytest.mark.parametrize("announced", ["", "0", "invalid"])
+def test_unusable_provider_size_is_ignored(config, monkeypatch, announced):
+    connection = MagicMock()
+    smtp = connection.return_value.__enter__.return_value
+    smtp.esmtp_features = {"size": announced}
+    smtp.sendmail.return_value = {}
+    monkeypatch.setattr("app.smtp.smtplib.SMTP", connection)
+    arguments = (config.profiles[0], "relay.example.org", "a@b", "c@d", b"body")
+    deliver(*arguments, Tokens())
+    smtp.sendmail.assert_called_once()
+    smtp.esmtp_features = {"size": "3"}
+    with pytest.raises(MessageTooLarge):
+        deliver(*arguments, Tokens())
+
+
+def test_egress_reads_one_revision_and_reports_it(config, tmp_path):
+    import yaml
+
+    account = {
+        "profile": config.profiles[0].model_dump(),
+        "networks": ["127.0.0.1/32"],
+        "senders": ["host@example.org"],
+    }
+    texts = dump(config), yaml.safe_dump({"accounts": [account]})
+    identifier = pair_id(*texts)
+    directory = tmp_path / "revisions" / identifier
+    directory.mkdir(parents=True)
+    for name, text in zip(("mailrelay.yml", "accounts.yml"), texts, strict=True):
+        (directory / name).write_text(text)
+    (tmp_path / "current").symlink_to("revisions/" + identifier)
+    sent = []
+    handler = Egress(
+        None,
+        lambda *args: sent.append(args),
+        revisions=Revisions(tmp_path),
+        hold=tmp_path / "hold",
+    )
+    assert asyncio.run(handler.handle_NOOP(None, None, None, "")).endswith(identifier)
+    envelope = SimpleNamespace(
+        mail_from="other@example.org",
+        rcpt_tos=["b@example.org"],
+        original_content=b"Subject: t\r\n\r\nb",
+    )
+    assert asyncio.run(handler.handle_DATA(None, None, envelope)).startswith("451")
+    envelope.mail_from = "host@example.org"
+    assert asyncio.run(handler.handle_DATA(None, None, envelope)).startswith("250")
+    assert len(sent) == 1
+    (tmp_path / "current").unlink()
+    assert asyncio.run(handler.handle_NOOP(None, None, None, "")).startswith("451")

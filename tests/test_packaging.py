@@ -102,3 +102,38 @@ def test_compose_mappings_have_no_duplicate_keys():
 
     for filename in ("compose.yml", "compose.hostdata.yml", "compose.macvlan.yml"):
         validate(yaml.compose(Path(filename).read_text()))
+
+
+def test_security_options_are_quoted_whole_strings():
+    for filename in ("compose.yml", "compose.macvlan.yml"):
+        text = Path(filename).read_text()
+        assert text.count("security_opt:") == text.count(
+            'security_opt: ["no-new-privileges:true"]'
+        )
+
+
+def test_workflow_expressions_are_not_escaped():
+    text = Path(".github/workflows/ci.yml").read_text()
+    assert "\\$" not in text
+    job = yaml.safe_load(text)["jobs"]["checks"]
+    assert job["name"] == "${{ matrix.name }}"
+    assert job["container"] == "${{ matrix.container }}"
+    assert [entry["container"] for entry in job["strategy"]["matrix"]["include"]] == [
+        "",
+        "debian:12",
+        "debian:13",
+    ]
+
+
+def test_postfix_limit_leaves_room_for_headers_and_queue_records():
+    from app.smtp import MAX_EGRESS, MAX_HANDOFF, MAX_MESSAGE
+
+    line = next(
+        line
+        for line in Path("docker/main.cf").read_text().splitlines()
+        if line.startswith("message_size_limit")
+    )
+    postfix = int(line.split("=")[1])
+    assert MAX_MESSAGE < MAX_HANDOFF <= postfix - 512 * 1024
+    # Every line can consist of one stuffed dot: three bytes become four.
+    assert MAX_EGRESS >= postfix * 4 // 3

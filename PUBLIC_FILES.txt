@@ -37,6 +37,7 @@ app/bundle.py
 app/cli.py
 app/config.py
 app/provisioning.py
+app/revisions.py
 app/smtp.py
 app/static/app.js
 app/static/i18n.js
@@ -69,8 +70,13 @@ integration/mail-relay.sh
 requirements-dev.txt
 requirements.txt
 ruff.toml
+tests/compose_matrix.py
 tests/conftest.py
+tests/fake_docker.py
 tests/i18n.test.cjs
+tests/queue_boundary.py
+tests/stack_activation.py
+tests/test_activation.py
 tests/test_api.py
 tests/test_assume_breach.py
 tests/test_broker.py
@@ -82,6 +88,7 @@ tests/test_oauth_sync.py
 tests/test_packaging.py
 tests/test_provisioning.py
 tests/test_smtp.py
+tools/activate_revision.py
 tools/bootstrap.py
 tools/docker_boundary_check.py
 tools/migration.py

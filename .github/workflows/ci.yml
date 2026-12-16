@@ -53,10 +53,13 @@ jobs:
           echo "$RUNNER_TEMP/ci-venv/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/ci-venv/bin/python" -m pip install \
             ansible-core==2.19.15 ansible-lint==25.9.2 ruff==0.17.6 \
-            shellcheck-py==0.11.0.1 -r requirements-dev.txt
+            shellcheck-py==0.11.0.1 actionlint-py==1.7.12.25 -r requirements-dev.txt
 
       - name: Verify SHA-256 manifest
         run: python3 .githooks/staging_manifest.py verify HEAD
+
+      - name: Workflow syntax and expressions
+        run: actionlint
 
       - name: ShellCheck
         run: |
@@ -96,10 +99,41 @@ jobs:
   docker:
     name: Docker images
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - run: docker build --file Dockerfile --tag mailrelay:ci .
-      - run: docker build --file docker/keepalived.Dockerfile --tag mailrelay-keepalived:ci .
+
+      - name: Validate Compose combinations with the minimum supported version
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/docker-compose" \
+            https://github.com/docker/compose/releases/download/v2.24.4/docker-compose-linux-x86_64
+          echo "b506272a7f34ea056e36ba23e83593c491fd8419b0ed30ecacc42fe2eee8c964  $RUNNER_TEMP/docker-compose" |
+            sha256sum --check
+          chmod 0755 "$RUNNER_TEMP/docker-compose"
+          python3 tests/compose_matrix.py "$RUNNER_TEMP/docker-compose"
+          python3 tests/compose_matrix.py docker compose
+
+      - name: Build images
+        run: |
+          for target in worker web queue; do
+            docker build --file Dockerfile --target "$target" --tag "mailrelay-$target:ci" .
+          done
+          docker build --file docker/keepalived.Dockerfile --tag mailrelay-keepalived:ci .
+
+      - name: Pass size limit messages through real Postfix
+        run: |
+          docker run --detach --name ci-queue mailrelay-queue:ci
+          timeout 60 bash -c 'until docker exec ci-queue postfix status; do sleep 1; done'
+          docker run --rm --network container:ci-queue --env PYTHONPATH=/app \
+            --volume "$PWD/tests/queue_boundary.py:/check/queue_boundary.py:ro" \
+            mailrelay-worker:ci python /check/queue_boundary.py
+          docker rm --force ci-queue
+
+      - name: Activate, reject and roll back on a disposable stack
+        run: |
+          python3 -m venv "$RUNNER_TEMP/stack-venv"
+          "$RUNNER_TEMP/stack-venv/bin/python" -m pip install ansible-core==2.19.15
+          sudo env "PATH=$RUNNER_TEMP/stack-venv/bin:$PATH" CI=true python3 tests/stack_activation.py

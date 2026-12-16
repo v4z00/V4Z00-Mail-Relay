@@ -50,16 +50,27 @@
       block:
         - name: Check durable once marker before changing delivery
           ansible.builtin.stat:
-            path: "{{ mailrelay_root }}/status/mail-attempted"
+            path: "{{ pilot_root }}/status/mail-attempted"
           register: pilot_once
         - name: Never resend after a previous attempt
           ansible.builtin.assert:
             that: not pilot_once.stat.exists
             fail_msg: A mail attempt already exists. Inspect queue/provider state; never retry automatically.
+        - name: Read outbound worker state before holding delivery
+          ansible.builtin.command:
+            argv: "{{ pilot_compose + ['ps', '--status', 'running', '--services'] }}"
+            chdir: "{{ pilot_root }}"
+          register: pilot_running_before
+          changed_when: false
+        - name: Require a running outbound worker
+          ansible.builtin.assert:
+            that: "'egress' in pilot_running_before.stdout_lines"
+            fail_msg: Egress is not running. This play only restores a worker that it stopped itself.
         - name: Temporarily hold outbound delivery
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['stop', 'egress'] }}"
             chdir: "{{ pilot_root }}"
+          register: pilot_egress_stop
           changed_when: true
         - name: Enqueue exactly one authorized message with durable once marker
           ansible.builtin.command:
@@ -89,12 +100,20 @@
           until: pilot_queue.rc == 0
           changed_when: false
       always:
+        - name: Read outbound worker state after this run tried to stop it
+          ansible.builtin.command:
+            argv: "{{ pilot_compose + ['ps', '--status', 'running', '--services'] }}"
+            chdir: "{{ pilot_root }}"
+          register: pilot_running_after
+          changed_when: false
+          failed_when: false
+          when: pilot_egress_stop is defined
         - name: Restore only this pilot's outbound worker
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['start', 'egress'] }}"
             chdir: "{{ pilot_root }}"
           changed_when: true
-          when: pilot_once is defined and not pilot_once.stat.exists
+          when: pilot_egress_stop is defined and 'egress' not in (pilot_running_after.stdout_lines | default([]))
     - name: Wait for restored outbound listener before flushing
       ansible.builtin.command:
         argv: >-

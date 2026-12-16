@@ -1,5 +1,32 @@
 # Changelog / Änderungsverlauf
 
+## s0.2.7 – 2026-12-16
+
+Ansible deployments now validate and activate mail configuration and account policy
+as one revision. SMTP pauses with a temporary `451` until all services confirm it; a
+failed or interrupted run returns to the last confirmed release and keeps the queue.
+Messages that grow beyond the queue limit, or exceed the size announced by the
+provider, are rejected permanently instead of being retried. The pilot checks its
+once marker in the pilot directory and restarts egress only after stopping it itself.
+
+Update: Deploy through the Ansible role. In Ansible mode the new images do not start
+with the previous file layout alone; the role adopts it as the first rollback release.
+Plan for recreated containers. Standalone runs no longer overwrite the account policy
+with `mailrelay_server_accounts`.
+
+Ansible-Deployments prüfen und aktivieren Mailkonfiguration und Kontorichtlinie jetzt
+als gemeinsame Revision. SMTP pausiert mit einem vorübergehenden `451`, bis alle Dienste
+sie bestätigen. Ein fehlgeschlagener oder abgebrochener Lauf kehrt zum zuletzt
+bestätigten Stand zurück und behält die Queue. Nachrichten über der Queue-Grenze oder
+der vom Provider angekündigten Größe werden dauerhaft abgewiesen statt wiederholt. Der
+Pilot prüft seinen Einmalmarker im Pilotverzeichnis und startet den Versand nur neu,
+wenn er ihn selbst angehalten hat.
+
+Update: Über die Ansible-Rolle ausrollen. Im Ansible-Modus starten die neuen Images
+nicht allein mit der bisherigen Dateiablage; die Rolle übernimmt sie als ersten
+Rückfallstand. Neu erstellte Container einplanen. Standalone-Läufe überschreiben die
+Kontorichtlinie nicht mehr mit `mailrelay_server_accounts`.
+
 ## s0.2.6 – 2026-12-15
 
 The web API now requires a relay-specific admin token for reads and mutations,

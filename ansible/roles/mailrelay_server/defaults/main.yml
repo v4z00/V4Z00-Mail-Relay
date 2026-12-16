@@ -22,6 +22,8 @@ mailrelay_server_vrrp_priority: "{{ mailrelay_vrrp_priority | default(100) }}"
 # Set only for Ansible ownership or initial standalone seeding. Never put secrets here.
 mailrelay_server_configuration: "{{ mailrelay_configuration | default({}) }}"
 mailrelay_server_apply: "{{ mailrelay_apply | default(false) }}"
+# Set once only when the recorded previous release can no longer start.
+mailrelay_server_abandon_rollback: false
 
 # Operator-owned profile/network/sender/optional recipient allowlists, no credential values.
 mailrelay_server_accounts: "{{ mailrelay_accounts | default([]) }}"

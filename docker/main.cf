@@ -18,6 +18,7 @@ smtp_destination_recipient_limit = 1
 smtp_connection_cache_on_demand = no
 smtp_connect_timeout = 10s
 smtp_data_done_timeout = 180s
+# Includes envelope and added headers. Keep above MAX_HANDOFF in app/smtp.py.
 message_size_limit = 11534336
 mailbox_size_limit = 0
 local_transport = error:Local delivery disabled

@@ -1,14 +1,20 @@
 """Run only in egress. TLS and login; deliberately never MAIL/RCPT/DATA."""
 
+import os
 import smtplib
 import ssl
 from app.bindings import read_bindings
+from app.revisions import Revisions
 from app.smtp import read_secret, Tokens
 
 
 def main():
     try:
-        profile = read_bindings().accounts[0].profile
+        if os.environ.get("MANAGEMENT_MODE", "standalone") == "ansible":
+            bindings = Revisions().get().bindings
+        else:
+            bindings = read_bindings()
+        profile = bindings.accounts[0].profile
         context = ssl.create_default_context()
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         cls = smtplib.SMTP_SSL if profile.security == "tls" else smtplib.SMTP
