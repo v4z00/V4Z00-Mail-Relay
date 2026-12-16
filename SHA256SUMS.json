@@ -310,7 +310,7 @@
     },
     "tests/stack_activation.py": {
       "mode": "0644",
-      "sha256": "36088493c53bc7449e1ad3f70bc6851a58378177957a8b977b453ede55fb39a4"
+      "sha256": "328e3406f1c9fffa50dd06ba05d7768992e3f7c770eca2a3b19eb4e048bebd60"
     },
     "tests/test_activation.py": {
       "mode": "0644",

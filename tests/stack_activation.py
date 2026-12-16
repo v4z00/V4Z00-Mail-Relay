@@ -15,7 +15,17 @@ import tempfile
 
 SOURCE = Path(__file__).resolve().parent.parent
 ROOT = Path("/opt/v4z00-mailrelay-ci")
-COMPOSE = ["docker", "compose", "-f", "compose.yml", "-f", "compose.hostdata.yml"]
+PROJECT = "v4z00-mailrelay-ci"
+COMPOSE = [
+    "docker",
+    "compose",
+    "-p",
+    PROJECT,
+    "-f",
+    "compose.yml",
+    "-f",
+    "compose.hostdata.yml",
+]
 PROFILE = {
     "id": "smtp",
     "name": "Synthetic",
@@ -102,7 +112,11 @@ def deploy(mode, sender, source=SOURCE, allowed=("one@example.org", "two@example
         )
         result = subprocess.run(
             ["ansible-playbook", "-i", "localhost,", str(play)],
-            env={**os.environ, "ANSIBLE_ROLES_PATH": str(SOURCE / "ansible/roles")},
+            env={
+                **os.environ,
+                "ANSIBLE_ROLES_PATH": str(SOURCE / "ansible/roles"),
+                "COMPOSE_PROJECT_NAME": PROJECT,
+            },
             text=True,
             capture_output=True,
             check=False,
@@ -120,7 +134,16 @@ def evidence():
 
 
 def containers():
-    return compose("ps", "-q").stdout.split()
+    return subprocess.check_output(
+        [
+            "docker",
+            "ps",
+            "-aq",
+            "--filter",
+            f"label=com.docker.compose.project={PROJECT}",
+        ],
+        text=True,
+    ).split()
 
 
 def confirmed():
@@ -144,7 +167,7 @@ def managed():
     provision()
     assert deploy("ansible", "outside@example.org").returncode
     assert not (ROOT / "policy/current").is_symlink()
-    assert not containers()
+    assert not (ROOT / "compose.yml").exists() and not containers()
     assert deploy("ansible", "one@example.org").returncode == 0
     confirmed()
     first = evidence()
@@ -201,7 +224,12 @@ def standalone():
 
 
 if __name__ == "__main__":
-    if os.environ.get("CI") != "true" or os.geteuid() != 0 or ROOT.exists():
+    if (
+        os.environ.get("CI") != "true"
+        or os.geteuid() != 0
+        or ROOT.exists()
+        or containers()
+    ):
         sys.exit("Only for a disposable CI host without an existing test stack")
     managed()
     standalone()
