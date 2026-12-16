@@ -41,6 +41,14 @@ unveränderter Bindung bleibt die Queue erhalten. Die VIP-Prüfung beachtet den
 SMTP-Hold. Postfix erhält DATA erst nach Annahme aller Empfänger; der Pilot prüft
 vor Versand und Rückgabe die Identität des ursprünglichen Egress-Containers.
 
+**Controller catalog:** The Mail Relay command uses the German catalog title as
+the default metadata title and retains its English translation. No deployment
+steps are required.
+
+**Controller-Katalog:** Der Mail-Relay-Befehl verwendet den deutschen Katalogtitel
+als Standardtitel in den Metadaten und behält die englische Übersetzung bei.
+Es sind keine Deployment-Schritte nötig.
+
 ## 0.2.6 – 2026-12-16
 
 The web API now requires a relay-specific admin token for reads and mutations,
