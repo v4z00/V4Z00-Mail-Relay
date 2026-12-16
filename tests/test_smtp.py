@@ -407,7 +407,7 @@ class Provider:
 
 @pytest.mark.parametrize("mode", ["ansible", "standalone"])
 def test_egress_null_sender_uses_only_unique_return_account(
-    config, tls, monkeypatch, tmp_path, mode
+    config, tls, monkeypatch, tmp_path, mode, caplog
 ):
     import yaml
 
@@ -533,9 +533,20 @@ def test_egress_null_sender_uses_only_unique_return_account(
         ]
         for _, _, content in returns.received + default.received:
             assert b"X-V4Z00-Route" not in content
+        assert {
+            entry.getMessage() for entry in caplog.records if entry.name == "mailrelay"
+        } == {
+            "Egress delivery deferred (return_account_not_unique)",
+            "Egress delivery deferred (recipient_denied)",
+            "Egress delivery deferred (return_route_mismatch)",
+            "Egress delivery deferred (queue_route_ambiguous)",
+            "Egress delivery deferred (sender_denied_default_route)",
+        }
 
 
-def test_egress_null_sender_without_policy_does_not_attempt_delivery(config, tmp_path):
+def test_egress_null_sender_without_policy_does_not_attempt_delivery(
+    config, tmp_path, caplog
+):
     transport = MagicMock()
     handler = Egress(
         SimpleNamespace(get=lambda: config), transport, hold=tmp_path / "hold"
@@ -545,6 +556,7 @@ def test_egress_null_sender_without_policy_does_not_attempt_delivery(config, tmp
     )
     assert asyncio.run(handler.handle_DATA(None, None, envelope)).startswith("451")
     transport.assert_not_called()
+    assert caplog.messages == ["Egress delivery deferred (account_policy_unavailable)"]
 
 
 @pytest.mark.parametrize("difference", [-1, 0, 1])

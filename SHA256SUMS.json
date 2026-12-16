@@ -30,7 +30,7 @@
     },
     ".github/scripts/publish-ghcr.sh": {
       "mode": "0644",
-      "sha256": "915edd50aa2efab2ae3fb872e2fdf4a81be67034635e83698933c75054c60a24"
+      "sha256": "66a2084a83ff8191838a071fee1f47846474e1cf97e303de152cc67ee460dc45"
     },
     ".github/workflows/ci.yml": {
       "mode": "0644",
@@ -58,7 +58,7 @@
     },
     "INSTALL.md": {
       "mode": "0644",
-      "sha256": "c8131341e8c34e922c94167298db1437cd6aa88ae45d28a88bea7507fcae361e"
+      "sha256": "01393482cb51ccc293b3445f525750e1deaa6d0ce0ea92b94a45c814d8a93510"
     },
     "LICENSE": {
       "mode": "0644",
@@ -382,7 +382,7 @@
     },
     "tests/test_smtp.py": {
       "mode": "0644",
-      "sha256": "c8546c0b98114faabca27b4f5c4728761b508c55a49d971bd184393679af0398"
+      "sha256": "ba9f3241bb5f8199d954355e88556ff33bb4ce8177ce30e0957c1f349b0c1c52"
     },
     "tools/activate_revision.py": {
       "mode": "0644",

@@ -5,6 +5,7 @@ image=ghcr.io/v4z00/v4z00-mail-relay
 sha_tag="sha-${GITHUB_SHA:0:12}"
 version=$(<VERSION.txt)
 targets=(keepalived queue web worker)
+manifest_types=application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json
 channel=
 version_tag=
 
@@ -76,14 +77,17 @@ digest_for() {
   headers=$(
     curl --silent --show-error --retry 3 --head --write-out '%{http_code}' \
       --header "@$DOCKER_CONFIG/registry-auth" \
-      --header 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+      --header "Accept: $manifest_types" \
       "https://ghcr.io/v2/${image#ghcr.io/}/manifests/${1##*:}"
   ) || return 1
   code=${headers: -3}
   case "$code" in
     200)
       digest=$(awk 'tolower($1) == "docker-content-digest:" {gsub(/\r/, "", $2); print $2}' <<< "$headers")
-      [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
+      if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        printf 'Registry returned no valid manifest digest for %s.\n' "$1" >&2
+        return 1
+      fi
       printf '%s' "$digest"
       ;;
     404) ;;
@@ -94,10 +98,24 @@ digest_for() {
   esac
 }
 
+verify_written_tag() {
+  local ref=$1 expected=${2:-} actual
+  for delay in 1 2 4 8; do
+    actual=$(digest_for "$ref") || return 1
+    if [[ -n "$actual" && ( -z "$expected" || "$actual" == "$expected" ) ]]; then
+      printf '%s' "$actual"
+      return 0
+    fi
+    sleep "$delay"
+  done
+  printf 'Registry did not serve the expected manifest for %s.\n' "$ref" >&2
+  return 1
+}
+
 publish_alias() {
   local ref=$1 digest=$2
   docker buildx imagetools create --prefer-index=false --tag "$ref" "$image@$digest"
-  [[ "$(digest_for "$ref")" == "$digest" ]]
+  verify_written_tag "$ref" "$digest" >/dev/null
   printf '%s → %s\n' "$ref" "$digest" >> "$GITHUB_STEP_SUMMARY"
 }
 
@@ -131,8 +149,7 @@ for target in "${targets[@]}"; do
   if [[ -z "${digests[$target]}" ]]; then
     docker tag "mailrelay-$target:ci" "$sha_ref"
     docker push "$sha_ref"
-    digests[$target]=$(digest_for "$sha_ref")
-    [[ -n "${digests[$target]}" ]]
+    digests[$target]=$(verify_written_tag "$sha_ref")
   fi
   if [[ -n "$version_tag" && -z "${version_digests[$target]}" ]]; then
     publish_alias "$(tag_for "$target" "$version_tag")" "${digests[$target]}"

@@ -113,6 +113,17 @@ its existing profiles, project name and settings. Do not mix the two HA overlays
 
 ## Diagnose a deferred queue entry
 
+Check the stored SMTP envelope sender first. Postfix may display
+`MAILER-DAEMON` in queue output for an empty envelope sender; that display
+alone does not establish a non-null sender. A locally generated delivery
+report can have an empty sender (`<>` on SMTP) and no route header.
+Egress accepts it for delivery only if exactly one active account allows the
+envelope recipient as an original sender, and that account also permits the
+recipient. If present, the route must name the same account. Logs distinguish
+`return_account_not_unique`, `recipient_denied`, `return_route_mismatch`,
+`queue_route_ambiguous` and `account_policy_unavailable`. The report retains
+its empty envelope sender at the provider.
+
 The egress log category `sender_denied_default_route` means a non-null
 envelope sender failed the account allowlist after egress selected the default
 profile because the queued message lacked `X-V4Z00-Route`. No provider
