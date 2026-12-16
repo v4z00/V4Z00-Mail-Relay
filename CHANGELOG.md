@@ -1,6 +1,6 @@
 # Changelog / Änderungsverlauf
 
-## s0.2.6 – 2026-12-15
+## 0.2.6 – 2026-12-16
 
 The web API now requires a relay-specific admin token for reads and mutations,
 including on loopback and in read-only mode. The web port publishes only to host
