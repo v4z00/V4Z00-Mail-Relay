@@ -332,12 +332,22 @@ class Egress:
             routes = message.get_all(ROUTE_HEADER, [])
             if len(routes) > 1:
                 return "451 4.3.0 Ambiguous queue route"
-            route = str(routes[0]).strip() if routes else config.default_profile
-            profile = next((p for p in config.profiles if p.id == route), None)
-            if not profile:
-                return "451 4.3.0 Queued profile no longer configured"
-            if bindings:
-                bindings.delivery(profile, envelope.mail_from, envelope.rcpt_tos[0])
+            route = str(routes[0]).strip() if routes else None
+            sender, recipient = envelope.mail_from, envelope.rcpt_tos[0]
+            if sender in ("", "<>"):
+                if bindings is None:
+                    return "451 4.3.0 Return account policy unavailable"
+                profile = bindings.bounce_profile(config.profiles, recipient)
+                if route is not None and route != profile.id:
+                    return "451 4.3.0 Queue route does not match return account"
+                sender = ""
+            else:
+                route = config.default_profile if route is None else route
+                profile = next((p for p in config.profiles if p.id == route), None)
+                if not profile:
+                    return "451 4.3.0 Queued profile no longer configured"
+                if bindings:
+                    bindings.delivery(profile, sender, recipient)
             if ROUTE_HEADER in message:
                 del message[ROUTE_HEADER]
             async with self.limit:
@@ -345,8 +355,8 @@ class Egress:
                     self.transport,
                     profile,
                     config.hostname,
-                    envelope.mail_from,
-                    envelope.rcpt_tos[0],
+                    sender,
+                    recipient,
                     message.as_bytes(),
                     self.tokens,
                 )

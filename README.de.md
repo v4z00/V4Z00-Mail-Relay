@@ -194,6 +194,25 @@ Standalone übernimmt das angegebene Paar nur bei der Erstinstallation. Spätere
 behalten Kontorichtlinie, Entwurf, aktive YAML und Kontoversionen. Änderungen erfolgen
 in der UI oder in den Dateien; geänderte `mailrelay_server_accounts` wirken dort nicht.
 
+### Rückläufer mit leerem SMTP-Absender
+
+Der Eingang verlangt weiterhin eine zugelassene Quelle und TLS. Er erhält
+`MAIL FROM:<>` und setzt die zur Quelle gehörende Route, nachdem er vom Client
+gelieferte Routenheader entfernt hat. Postfix kann auch einen Rückläufer ohne
+diesen Routenheader erzeugen.
+
+Bei leerem Absender verwendet der Versand nur ein aktives Konto, dessen
+Absenderfreigabe exakt den SMTP-Umschlagempfänger enthält (den ursprünglichen
+zugelassenen Absender). Genau ein aktives Konto muss passen, bevor dessen
+Empfängerfreigabe geprüft wird. Eine leere Empfängerliste schränkt nicht zusätzlich
+ein; eine vorhandene Liste muss die Adresse enthalten. Ist ein Routenheader
+vorhanden, muss er genau einmal vorkommen und dasselbe Konto nennen. Nachrichtenheader
+belegen keine Kontobindung. Fehlende Richtlinie, fehlende oder mehrdeutige Bindung,
+abweichende Route oder ein gesperrter Empfänger führen zur Rückstellung mit `451`.
+Beim Provider bleibt `MAIL FROM:<>` erhalten. Für normale Nachrichten ohne
+Routenheader gelten weiterhin das Standardprofil und die bisherigen Prüfungen.
+Bestehende Queue- und Providerregeln gelten weiterhin.
+
 ### Nachrichtengröße
 
 Clients dürfen bis zu 10 MiB senden, wie per `SIZE` angekündigt. Nach dem Header-Umbau

@@ -3,6 +3,7 @@ import ipaddress
 import smtplib
 import socket
 import ssl
+from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
 from email import policy
 from email.parser import BytesParser
@@ -17,7 +18,8 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
-from app.config import dump
+from app.bindings import PolicyResolver, profile_digest
+from app.config import Profile, dump
 from app.revisions import Revisions, pair_id
 from app.smtp import (
     MAX_HANDOFF,
@@ -288,6 +290,148 @@ class Provider:
     async def handle_DATA(self, server, session, envelope):
         self.received.append(envelope.original_content)
         return "250 OK"
+
+
+@pytest.mark.parametrize("mode", ["ansible", "standalone"])
+def test_egress_null_sender_uses_only_unique_return_account(
+    config, tls, monkeypatch, tmp_path, mode
+):
+    import yaml
+
+    class ReturnProvider(Provider):
+        async def handle_DATA(self, server, session, envelope):
+            self.received.append(
+                (envelope.mail_from, envelope.rcpt_tos, envelope.original_content)
+            )
+            return "250 OK"
+
+    def listen(stack, handler, **kwargs):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        controller = Controller(handler, hostname="127.0.0.1", port=port, **kwargs)
+        controller.start()
+        stack.callback(controller.stop)
+        return port
+
+    def submit(port, sender, recipient, content, expected):
+        with smtplib.SMTP("127.0.0.1", port, timeout=5) as smtp:
+            smtp.ehlo()
+            assert smtp.mail(sender)[0] == 250
+            assert smtp.rcpt(recipient)[0] == 250
+            assert smtp.data(content)[0] == expected
+
+    monkeypatch.setattr("app.smtp.ssl.create_default_context", lambda: tls[1])
+    back, shared = "return@example.org", "shared@example.org"
+    restricted, unknown = "restricted@example.org", "unknown@example.org"
+    normal_sender, normal_recipient = "host@example.org", "normal@example.org"
+    body = (
+        b"From: return@example.org\r\nTo: return@example.org\r\n"
+        b"Subject: Loopback probe\r\n\r\nbody"
+    )
+    with ExitStack() as stack:
+        default, returns = ReturnProvider(), ReturnProvider()
+        default_port = listen(stack, default, tls_context=tls[0], require_starttls=True)
+        return_port = listen(stack, returns, tls_context=tls[0], require_starttls=True)
+        config.profiles[0].server = "localhost"
+        config.profiles[0].port = default_port
+        return_profile = Profile(
+            id="returns",
+            name="Return account",
+            kind="smtp",
+            server="localhost",
+            port=return_port,
+        )
+        config.profiles.append(return_profile)
+        accounts = [
+            {
+                "profile": config.profiles[0].model_dump(),
+                "networks": ["127.0.0.1/32"],
+                "senders": [normal_sender, shared],
+            },
+            {
+                "profile": return_profile.model_dump(),
+                "networks": ["127.0.0.1/32"],
+                "senders": [back, shared, restricted],
+                "recipients": [back, unknown],
+            },
+        ]
+        hold = tmp_path / "hold"
+        if mode == "ansible":
+            texts = dump(config), yaml.safe_dump({"accounts": accounts})
+            identifier = pair_id(*texts)
+            target = tmp_path / "revisions" / identifier
+            target.mkdir(parents=True)
+            for name, text in zip(
+                ("mailrelay.yml", "accounts.yml"), texts, strict=True
+            ):
+                (target / name).write_text(text)
+            (tmp_path / "current").symlink_to("revisions/" + identifier)
+            handler = Egress(None, revisions=Revisions(tmp_path), hold=hold)
+        else:
+            active = tmp_path / "active.yml"
+            active.write_text(dump(config))
+            policy_path = tmp_path / "accounts.yml"
+            policy_path.write_text(yaml.safe_dump({"accounts": accounts[:1]}))
+            version = tmp_path / "account-versions" / return_profile.id
+            version.mkdir(parents=True)
+            (version / (profile_digest(return_profile) + ".yml")).write_text(
+                yaml.safe_dump(accounts[1])
+            )
+            handler = Egress(Configuration(active), hold=hold)
+            handler.bindings = PolicyResolver(policy_path)
+
+        egress = listen(stack, handler)
+        for recipient, headers in (
+            (unknown, b""),  # A recipient allowlist entry alone confers no ownership.
+            (unknown, b"X-V4Z00-Route: returns\r\n"),
+            (restricted, b""),
+            (restricted, b"X-V4Z00-Route: returns\r\n"),
+            (shared, b""),
+            (shared, b"X-V4Z00-Route: smtp\r\n"),
+            (back, b"X-V4Z00-Route: smtp\r\n"),
+            (back, b"X-V4Z00-Route: removed\r\n"),
+            (back, b"X-V4Z00-Route:\r\n"),
+            (back, b"X-V4Z00-Route: returns\r\nX-V4Z00-Route: returns\r\n"),
+        ):
+            submit(egress, "", recipient, headers + body, 451)
+            submit(egress, "", recipient, headers + body, 451)
+        submit(egress, unknown, normal_recipient, body, 451)
+        assert default.mail == returns.mail == 0
+
+        submit(egress, "", back, body, 250)
+        assert returns.mail == len(returns.received) == 1
+        submit(egress, "", back, b"X-V4Z00-Route: returns\r\n" + body, 250)
+        assert returns.mail == len(returns.received) == 2
+        # aiosmtpd presents '<>' on the wire. Exercise the empty-string form too.
+        envelope = SimpleNamespace(mail_from="", rcpt_tos=[back], original_content=body)
+        assert asyncio.run(handler.handle_DATA(None, None, envelope)).startswith("250")
+        submit(egress, "", normal_sender, body, 250)  # Existing empty recipient list.
+        submit(egress, normal_sender, normal_recipient, body, 250)
+
+        assert returns.mail == len(returns.received) == 3
+        assert default.mail == len(default.received) == 2
+        assert [(sender, recipients) for sender, recipients, _ in returns.received] == [
+            ("<>", [back]),
+        ] * 3
+        assert [(sender, recipients) for sender, recipients, _ in default.received] == [
+            ("<>", [normal_sender]),
+            (normal_sender, [normal_recipient]),
+        ]
+        for _, _, content in returns.received + default.received:
+            assert b"X-V4Z00-Route" not in content
+
+
+def test_egress_null_sender_without_policy_does_not_attempt_delivery(config, tmp_path):
+    transport = MagicMock()
+    handler = Egress(
+        SimpleNamespace(get=lambda: config), transport, hold=tmp_path / "hold"
+    )
+    envelope = SimpleNamespace(
+        mail_from="<>", rcpt_tos=["host@example.org"], original_content=b"\r\n"
+    )
+    assert asyncio.run(handler.handle_DATA(None, None, envelope)).startswith("451")
+    transport.assert_not_called()
 
 
 @pytest.mark.parametrize("difference", [-1, 0, 1])

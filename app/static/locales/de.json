@@ -132,7 +132,7 @@
   "ui.ready": "Bereit",
   "ui.reference": "Bezug",
   "ui.relay_hostname": "Relay-Name",
-  "ui.relay_hostname_and_default_profile_for_local_delivery_reports": "Relay-Name und Standardprofil für lokale Zustellberichte.",
+  "ui.relay_hostname_and_default_profile_for_local_delivery_reports": "Relay-Name und Standardprofil für normale Nachrichten ohne Queue-Route.",
   "ui.remove": "Entfernen",
   "ui.remove_a_profile_only_after_no_queued_messages_reference_it_m365_senders_require_the_app": "Ein Profil erst entfernen, wenn keine ausstehenden Mails mehr darauf verweisen. M365-Absender benötigen passende Exchange-Berechtigungen.",
   "ui.remove_this_host_from_the_draft": "Host aus dem Entwurf entfernen?",

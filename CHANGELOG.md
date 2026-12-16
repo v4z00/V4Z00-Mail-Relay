@@ -49,6 +49,19 @@ steps are required.
 als Standardtitel in den Metadaten und behält die englische Übersetzung bei.
 Es sind keine Deployment-Schritte nötig.
 
+**Queued delivery reports:** Egress preserves the SMTP null sender and uses an
+account only when its active sender policy uniquely matches the envelope recipient.
+The recipient allowlist and any explicit route must also match. Ineligible reports
+stay deferred; the default profile is not used for delivery reports with a null sender.
+Use the regular image update; no queue migration or flush is needed.
+
+**Rückläufer in der Queue:** Der Versand erhält den leeren SMTP-Absender und
+verwendet ein Konto nur, wenn dessen aktive Absenderfreigabe eindeutig zum
+Umschlagempfänger passt. Empfängerfreigabe und explizite Route müssen ebenfalls
+passen. Nicht freigegebene Rückläufer bleiben zurückgestellt; für Rückläufer mit
+leerem Absender greift das Standardprofil nicht. Reguläres Image-Update; keine
+Queue-Migration und kein Queue-Flush nötig.
+
 ## 0.2.6 – 2026-12-16
 
 The web API now requires a relay-specific admin token for reads and mutations,

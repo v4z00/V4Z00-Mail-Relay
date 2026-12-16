@@ -184,6 +184,23 @@ Standalone setups receive the supplied pair only on first installation. Later ru
 keep the account policy, draft, active YAML and account versions. Change them in the
 UI or in the files; changed `mailrelay_server_accounts` values are not applied.
 
+### Delivery reports with a null SMTP sender
+
+Ingress still requires an authorized source and TLS. It preserves `MAIL FROM:<>`
+and writes the source's configured route after removing client-supplied route
+headers. Postfix can also generate a delivery report without that route header.
+
+For a null sender, egress only uses an active account whose sender allowlist
+contains the exact SMTP envelope recipient (the original allowed sender).
+Exactly one active account must match, before applying its recipient allowlist.
+An empty recipient list adds no restriction; an existing list must contain the
+address. If the route header is present, it must appear once and name that same
+account. Message headers cannot establish account ownership. Missing policy,
+missing or ambiguous ownership, a conflicting route or a denied recipient
+defers the message with `451`. Egress keeps `MAIL FROM:<>` when sending to the
+provider. The default profile and existing checks still apply to ordinary mail
+without a route. Existing queue and provider restrictions still apply.
+
 ### Message size
 
 Clients may send up to 10 MiB, as announced by `SIZE`. After the header rewrite the

@@ -38,7 +38,7 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "4dbcc4c811d41c8a5dccac67c746e5eea9a94a97c20ed018cfd20fc72953c513"
+      "sha256": "984f7b6ed27fea097c20da7c55df4512ae78f658d8ad2b10f987b8c7be50f77b"
     },
     "Dockerfile": {
       "mode": "0644",
@@ -58,11 +58,11 @@
     },
     "README.de.md": {
       "mode": "0644",
-      "sha256": "24d52a9acabb4f2557ff4db79decebc9c17362161b869729ea6e30f99fe513a4"
+      "sha256": "f6fda13c915a3e486dab48b7b3b945a149006fbff1ae09fb140df469bd15a2ae"
     },
     "README.md": {
       "mode": "0644",
-      "sha256": "949fef4c55e56f0b0f28562269fc22f73310150d2f772d8b3f7165ac2d331986"
+      "sha256": "e15d16d4c4ca8512af499d1acae76a2ccc47455f63a18bd87394d52c3138f4af"
     },
     "SECURITY.md": {
       "mode": "0644",
@@ -134,7 +134,7 @@
     },
     "app/bindings.py": {
       "mode": "0644",
-      "sha256": "29d201ecab2ca015b26b89c47ae68d27e79ab586150a85531fb472e29aff293c"
+      "sha256": "6d73f410380c7b8c1ef823e6f9d800a93d5e14fd51a865974d4613163e083e74"
     },
     "app/broker.py": {
       "mode": "0644",
@@ -162,7 +162,7 @@
     },
     "app/smtp.py": {
       "mode": "0644",
-      "sha256": "ebc886d7bf5bb79a8132f8c73753edbb0c7d4f88a78c14653df9f1cd67d0ea79"
+      "sha256": "dd3e4caafeed19115530127fd7ed612e67523a68aa881153559c1340feccfbd1"
     },
     "app/static/app.js": {
       "mode": "0644",
@@ -178,11 +178,11 @@
     },
     "app/static/locales/de.json": {
       "mode": "0644",
-      "sha256": "a425a1952d0442be344ebeb8f33b6eae569718c4f523f1b22a399a2cbb0e5fdc"
+      "sha256": "48bb877405e511cd87faee94d7d1c592118ea0509befee1c683695284ee0f486"
     },
     "app/static/locales/en.json": {
       "mode": "0644",
-      "sha256": "5122e0b9205989987db0843211d384514f39b7485d047341bd698411929f7ddd"
+      "sha256": "8f69217d2c74cc4956514e4e2e049ffcb585bee83aacb991412e82c78dd4e85e"
     },
     "app/static/locales/index.json": {
       "mode": "0644",
@@ -358,7 +358,7 @@
     },
     "tests/test_smtp.py": {
       "mode": "0644",
-      "sha256": "8dbba9a2a3ecc9e1678676422b0aafec9ab7b9ba274e2959fee2f6225659841a"
+      "sha256": "2d22c1c10d4d5ff84d84d0ac859fc1e5ff8d7737ccb61a0edf1bfb6184e09ba7"
     },
     "tools/activate_revision.py": {
       "mode": "0644",

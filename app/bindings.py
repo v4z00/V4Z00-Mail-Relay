@@ -27,6 +27,10 @@ class Account(Model):
     def addresses_valid(cls, values):
         return [mailbox(value) for value in values]
 
+    def check_recipient(self, recipient):
+        if self.recipients and recipient not in self.recipients:
+            raise ValueError("Recipient outside account policy")
+
 
 class Bindings(Model):
     accounts: list[Account] = Field(min_length=1, max_length=50)
@@ -56,10 +60,23 @@ class Bindings(Model):
         account = next((a for a in self.accounts if a.profile.id == profile.id), None)
         if not account or account.profile != profile:
             raise ValueError("Unknown account")
-        if sender and sender not in account.senders:
+        if sender not in account.senders:
             raise ValueError("Sender outside account policy")
-        if account.recipients and recipient not in account.recipients:
-            raise ValueError("Recipient outside account policy")
+        account.check_recipient(recipient)
+
+    def bounce_profile(self, profiles, recipient):
+        # The envelope recipient must be an allowed original sender. Neither a
+        # route header nor the recipient allowlist can resolve an ambiguous owner.
+        matches = [
+            account
+            for account in self.accounts
+            if account.profile in profiles and recipient in account.senders
+        ]
+        if len(matches) != 1:
+            raise ValueError("No unique return account")
+        account = matches[0]
+        account.check_recipient(recipient)
+        return account.profile
 
 
 def read_bindings(path="/policy/accounts.yml"):
@@ -121,12 +138,19 @@ class PolicyResolver:
         self.path = Path(path)
         self.allow_versions = allow_versions
 
+    def active_bindings(self, profiles):
+        return Bindings(
+            accounts=[
+                resolve_account(p, self.path, self.allow_versions) for p in profiles
+            ]
+        )
+
     def check(self, config):
-        accounts = [
-            resolve_account(p, self.path, self.allow_versions) for p in config.profiles
-        ]
-        return Bindings(accounts=accounts).check(config)
+        return self.active_bindings(config.profiles).check(config)
 
     def delivery(self, profile, sender, recipient):
         account = resolve_account(profile, self.path, self.allow_versions)
         Bindings(accounts=[account]).delivery(profile, sender, recipient)
+
+    def bounce_profile(self, profiles, recipient):
+        return self.active_bindings(profiles).bounce_profile(profiles, recipient)
