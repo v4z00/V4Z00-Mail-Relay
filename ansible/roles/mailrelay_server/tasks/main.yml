@@ -111,6 +111,16 @@
         fail_msg: Docker Engine 28 or later is required when the web service is enabled.
       when: mailrelay_server_web_enabled and not ansible_check_mode
 
+    - name: Verify the activation journal and policy reference before changing the stack
+      ansible.builtin.script:
+        cmd: >-
+          {{ (mailrelay_server_source_dir ~ '/tools/activate_revision.py') | quote }}
+          {{ mailrelay_server_management_mode | quote }}
+          --root {{ mailrelay_server_root | quote }} --check-state
+        executable: python3
+      changed_when: false
+      check_mode: false
+
     - name: Create application directories
       ansible.builtin.file:
         path: "{{ mailrelay_server_root }}/{{ item.path }}"

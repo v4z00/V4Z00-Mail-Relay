@@ -46,7 +46,7 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "f0655af0d5416408fe7ce5db1511cfd700b3761064bf8ab8f9207a9073866440"
+      "sha256": "101948062b56a46bc773e9fc8b6f4edf01e5dc1de75765928d6e0f16fd5ab7f7"
     },
     "Dockerfile": {
       "mode": "0644",
@@ -122,7 +122,7 @@
     },
     "ansible/roles/mailrelay_server/tasks/main.yml": {
       "mode": "0644",
-      "sha256": "fc15e0f4e0adb70e5efbeb4869fc98b2f4d812bf32901a6445e8031c724ed58c"
+      "sha256": "493648229ce1873f2fd48dc4435d152291594f10627a47468d007b3602aed129"
     },
     "ansible/roles/mailrelay_server/templates/environment.j2": {
       "mode": "0644",
@@ -338,7 +338,7 @@
     },
     "tests/test_activation.py": {
       "mode": "0644",
-      "sha256": "9b2b7beec0174e1b95155861053bdfbac9685004ea289628c1d89f226804b0e3"
+      "sha256": "056c234743ea28a5e2f8ce6750b95e2027a3b816d000cbd62e15d6b6c0b8c57d"
     },
     "tests/test_api.py": {
       "mode": "0644",
@@ -386,7 +386,7 @@
     },
     "tools/activate_revision.py": {
       "mode": "0644",
-      "sha256": "6a292863fb3af6a483b16da5ebedf0b1fc273f12b5983e4af0cd5484d734156d"
+      "sha256": "f228b6ef7587b9f628cfd37b008e5736db8855aeb6e08ccdeda07bd056e81df6"
     },
     "tools/bootstrap.py": {
       "mode": "0644",

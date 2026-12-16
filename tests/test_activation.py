@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 from app.config import dump
-from app.revisions import Revisions
+from app.revisions import Revisions, pair_id
 from app.validate_operator import main as validate_operator
 
 SOURCE = Path.cwd()
@@ -252,6 +252,75 @@ def test_existing_stack_is_the_first_rollback_release(host, pairs):
     assert host.releases() == {"new"}
     assert (host.docker / "queue").read_text() == "{}\n"
     assert len(list((host.root / "policy/revisions").iterdir())) == 2
+
+
+def test_untracked_current_is_rejected_before_it_can_be_rolled_back(host, pairs):
+    host.legacy(pairs[0])
+    revision = pair_id(*pairs[0])
+    policy = host.root / "policy"
+    stored = policy / "revisions" / revision
+    stored.mkdir(parents=True)
+    for name, text in zip(("mailrelay.yml", "accounts.yml"), pairs[0], strict=True):
+        (stored / name).write_text(text)
+    (policy / "current").symlink_to(f"revisions/{revision}")
+    before, calls = host.evidence(), host.log()
+    (host.docker / "fail-up").write_text("1")
+
+    preflight = host.call(host.root, pairs[1], options=["--check-state"], compose=())
+    assert (
+        preflight.returncode and "not recorded in activation state" in preflight.stderr
+    )
+    assert not (host.root / "activation").exists()
+    result = host.deploy(*pairs[1])
+
+    assert host.evidence() == before
+    assert result.returncode and "not recorded in activation state" in result.stderr
+    assert host.log() == calls and not host.held()
+    assert not (host.root / "activation/state.json").exists()
+
+
+@pytest.mark.parametrize(
+    "conflict", ["missing", "foreign", "noncanonical", "tampered", "facts"]
+)
+def test_confirmed_revision_mismatch_stops_before_mutations(host, pairs, conflict):
+    assert host.deploy(*pairs[0], release="confirmed").returncode == 0
+    current = host.root / "policy/current"
+    reference = os.readlink(current)
+    journal = host.root / "activation/state.json"
+    if conflict == "tampered":
+        accounts = current.resolve() / "accounts.yml"
+        accounts.chmod(0o640)
+        accounts.write_text(pairs[0][1] + "# changed\n")
+    elif conflict == "facts":
+        state = json.loads(journal.read_text())
+        state["facts"]["pair"] = "f" * 64
+        journal.write_text(json.dumps(state))
+    else:
+        current.unlink()
+        if conflict == "foreign":
+            current.symlink_to(f"revisions/{'f' * 64}")
+        elif conflict == "noncanonical":
+            current.symlink_to(f"../foreign/{reference.split('/')[-1]}")
+    before, calls = journal.read_bytes(), host.log()
+
+    result = host.deploy(*pairs[1], options=["--abandon-rollback"])
+
+    assert result.returncode and "confirmed revision" in result.stderr
+    assert journal.read_bytes() == before and not host.held()
+    assert host.log() == calls and host.releases() == {"confirmed"}
+
+
+def test_interrupted_first_legacy_switch_can_be_resumed(host, pairs):
+    host.legacy(pairs[0])
+    assert host.call(host.root, pairs[0], options=["--check-state"]).returncode == 0
+    assert not (host.root / "activation").exists()
+    (host.docker / "kill-up").write_text("1")
+    assert host.deploy(*pairs[1]).returncode == -signal.SIGKILL
+    assert host.current() == pair_id(*pairs[1]) and host.held()
+    assert host.call(host.root, pairs[1], options=["--check-state"]).returncode == 0
+
+    assert host.deploy(*pairs[1], release="resumed").returncode == 0
+    assert host.releases() == {"resumed"} and not host.held()
 
 
 @pytest.mark.parametrize("legacy", [False, True])

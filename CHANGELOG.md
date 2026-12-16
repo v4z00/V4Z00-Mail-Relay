@@ -1,5 +1,18 @@
 # Changelog / Änderungsverlauf
 
+## Unreleased / Staging – 2026-12-17
+
+- Activation refuses an untracked `policy/current` or an inconsistent confirmed
+  revision before changing the stack. The role checks this before preparing
+  deployment files; the activation lock protects a second check. Restore a
+  verified matching journal and policy through an approved recovery before
+  retrying. Legacy stacks without `policy/current` still use normal adoption.
+- Die Rolle stoppt bei einem nicht erfassten `policy/current` oder einer
+  inkonsistenten bestätigten Revision vor Änderungen am Stack. Die Aktivierung
+  wiederholt die Prüfung unter dem Lock. Vor erneutem Apply einen geprüften,
+  passenden Journal- und Regelstand über einen freigegebenen Rückweg herstellen.
+  Legacy ohne `policy/current` bleibt regulär übernehmbar.
+
 ## Unreleased / Staging – 2026-12-16
 
 - Egress reports fixed deferral categories, including sender denied after

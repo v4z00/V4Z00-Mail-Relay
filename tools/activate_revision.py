@@ -18,7 +18,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -44,6 +46,7 @@ REQUIRED = ("broker", "relay", "queue", "egress")
 CONSUMERS = ("broker", "relay", "egress")
 CONFIG_NAME = "mailrelay.yml"
 POLICY_NAME = "accounts.yml"
+REVISION_ID = re.compile(r"[0-9a-f]{64}")
 
 
 class Failure(Exception):
@@ -147,9 +150,70 @@ class Stack:
     # Durable state -----------------------------------------------------------
     def state(self):
         path = self.private / "state.json"
-        if not path.exists():
+        try:
+            if not stat.S_ISREG(path.lstat().st_mode):
+                raise Failure("Activation state must be a regular file")
+            return json.loads(path.read_text())
+        except FileNotFoundError:
             return {"phase": "new", "confirmed": None}
-        return json.loads(path.read_text())
+        except (OSError, ValueError):
+            raise Failure("Cannot read activation state") from None
+
+    def check_state(self, state):
+        if not isinstance(state, dict) or not {"phase", "confirmed"} <= state.keys():
+            raise Failure("Invalid activation state")
+        phase, confirmed = state["phase"], state["confirmed"]
+        if phase not in ("new", "legacy", "confirmed", "switching", "failed"):
+            raise Failure("Invalid activation state")
+        if confirmed is not None:
+            if phase in ("new", "legacy") or not (
+                isinstance(confirmed, str) and REVISION_ID.fullmatch(confirmed)
+            ):
+                raise Failure("Invalid confirmed revision in activation state")
+            facts = state.get("facts")
+            if not isinstance(facts, dict) or facts.get("pair") != confirmed:
+                raise Failure("Confirmation facts disagree with the confirmed revision")
+        elif phase == "confirmed":
+            raise Failure("Missing confirmed revision in activation state")
+
+        expected = {f"revisions/{confirmed}" if confirmed else None}
+        # A recorded switch can be interrupted on either side of point().
+        # An explicitly abandoned rollback may also leave that target held.
+        if phase == "switching" or (phase == "failed" and self.hold.is_file()):
+            target = state.get("target")
+            if not {"mode", "attempted", "services", "target"} <= state.keys() or (
+                target is not None
+                and not (isinstance(target, str) and REVISION_ID.fullmatch(target))
+            ):
+                raise Failure("Invalid target revision in activation state")
+            expected.add(f"revisions/{target}" if target else None)
+
+        try:
+            reference = os.readlink(self.link)
+        except FileNotFoundError:
+            reference = None
+        except OSError:
+            raise Failure(
+                "Cannot read policy/current as a confirmed revision"
+            ) from None
+        if reference not in expected:
+            if confirmed is None:
+                raise Failure("policy/current is not recorded in activation state")
+            raise Failure("policy/current disagrees with the confirmed revision")
+        if confirmed:
+            directory = self.policy / "revisions" / confirmed
+            config, policy = directory / CONFIG_NAME, directory / POLICY_NAME
+            if any(
+                path.is_symlink()
+                for path in (directory.parent, directory, config, policy)
+            ) or not (config.is_file() and policy.is_file()):
+                raise Failure("Invalid files for the confirmed revision")
+            try:
+                actual = pair_id(config.read_text(), policy.read_text())
+            except (OSError, ValueError):
+                raise Failure("Cannot read the confirmed revision") from None
+            if actual != confirmed:
+                raise Failure("Files do not match the confirmed revision")
 
     def save(self, state, **changes):
         state.update(changes)
@@ -499,6 +563,7 @@ class Stack:
 
     def deploy(self, mode, config, policy, abandon=False):
         state = self.state()
+        self.check_state(state)
         # Fixed on the first run: an unconfirmed first installation must never
         # become the release that a later failure returns to.
         state.setdefault("existing", (self.root / "compose.yml").exists())
@@ -660,13 +725,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("ansible", "standalone"))
     parser.add_argument("--root", type=Path, required=True)
-    parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--source", type=Path)
     parser.add_argument("--abandon-rollback", action="store_true")
-    parser.add_argument("compose", nargs="+", help="Compose command after --")
+    parser.add_argument("--check-state", action="store_true")
+    parser.add_argument("compose", nargs="*", help="Compose command after --")
     arguments = parser.parse_args()
+    if not arguments.check_state and (
+        arguments.source is None or not arguments.compose
+    ):
+        parser.error("--source and the Compose command are required for activation")
     stack = Stack(arguments.root, arguments.compose, arguments.source)
     os.umask(0o027)
     try:
+        if arguments.check_state:
+            stack.check_state(stack.state())
+            return
         with stack.lock():
             pair = json.load(sys.stdin)
             result = stack.deploy(
