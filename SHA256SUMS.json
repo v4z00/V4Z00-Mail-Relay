@@ -26,7 +26,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "0644",
-      "sha256": "89360c64471afc340a5db692c34ec5acfc15e7722a6888d746c48da4af096a7c"
+      "sha256": "3e869a659d5b56ebcf4e7d07529f513fb3015731645f7d63bd8ca0555408253b"
     },
     ".gitignore": {
       "mode": "0644",
@@ -38,7 +38,7 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "984f7b6ed27fea097c20da7c55df4512ae78f658d8ad2b10f987b8c7be50f77b"
+      "sha256": "7bddbbdcb48956782f3d2688eb32dc03cdbd88f118558fd2b348bbece39bbd5a"
     },
     "Dockerfile": {
       "mode": "0644",
@@ -350,7 +350,7 @@
     },
     "tests/test_packaging.py": {
       "mode": "0644",
-      "sha256": "abd6e657a91fe177c65caeecd63ce3c3ee0813891b91737c83cf1246d14f68f8"
+      "sha256": "033c4dd06140f5c580ebc84dd34229d31b636c3bf96076758b4287d452631b3d"
     },
     "tests/test_provisioning.py": {
       "mode": "0644",

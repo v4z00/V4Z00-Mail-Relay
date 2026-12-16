@@ -120,8 +120,35 @@ def test_workflow_expressions_are_not_escaped():
     assert job["container"] == "${{ matrix.container }}"
     assert [entry["container"] for entry in job["strategy"]["matrix"]["include"]] == [
         "",
-        "debian:12",
-        "debian:13",
+        "public.ecr.aws/docker/library/debian@sha256:"
+        "1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75",
+        "public.ecr.aws/docker/library/debian@sha256:"
+        "3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2",
+    ]
+
+
+def test_ci_build_pins_cover_both_production_dockerfiles():
+    job = yaml.safe_load(Path(".github/workflows/ci.yml").read_text())["jobs"]["docker"]
+    assert job["env"]["PYTHON_BASE_IMAGE"] == (
+        "mirror.gcr.io/library/python@sha256:"
+        "f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3"
+    )
+    assert job["env"]["DEBIAN_BASE_IMAGE"] == (
+        "mirror.gcr.io/library/debian@sha256:"
+        "e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
+    )
+    stages = {"base", "queue", "web", "worker"}
+    dockerfiles = (Path("Dockerfile"), Path("docker/keepalived.Dockerfile"))
+    assert [
+        [
+            line.split()[1]
+            for line in path.read_text().splitlines()
+            if line.startswith("FROM ") and line.split()[1] not in stages
+        ]
+        for path in dockerfiles
+    ] == [
+        ["python:3.13-slim-bookworm", "debian:bookworm-slim"],
+        ["debian:bookworm-slim"],
     ]
 
 

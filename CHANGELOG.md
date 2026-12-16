@@ -62,6 +62,13 @@ passen. Nicht freigegebene Rückläufer bleiben zurückgestellt; für Rückläuf
 leerem Absender greift das Standardprofil nicht. Reguläres Image-Update; keine
 Queue-Migration und kein Queue-Flush nötig.
 
+**CI:** Debian checks and Docker builds use digest-pinned mirrors of the same
+base images to avoid Docker Hub rate limits. Production Dockerfiles are unchanged.
+
+**CI:** Debian-Prüfungen und Docker-Builds nutzen per Digest fixierte Spiegel
+derselben Basis-Images, um Docker-Hub-Limits zu vermeiden. Die produktiven
+Dockerfiles bleiben unverändert.
+
 ## 0.2.6 – 2026-12-16
 
 The web API now requires a relay-specific admin token for reads and mutations,

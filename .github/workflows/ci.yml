@@ -22,9 +22,9 @@ jobs:
           - name: Ubuntu
             container: ''
           - name: Debian 12
-            container: debian:12
+            container: public.ecr.aws/docker/library/debian@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
           - name: Debian 13
-            container: debian:13
+            container: public.ecr.aws/docker/library/debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
     defaults:
       run:
         shell: bash
@@ -100,6 +100,12 @@ jobs:
     name: Docker images
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHON_BASE_IMAGE: mirror.gcr.io/library/python@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
+      DEBIAN_BASE_IMAGE: mirror.gcr.io/library/debian@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -116,8 +122,24 @@ jobs:
           python3 tests/compose_matrix.py "$RUNNER_TEMP/docker-compose"
           python3 tests/compose_matrix.py docker compose
 
+      - name: Preload verified base images and prepare a CI source copy
+        run: |
+          docker pull "$PYTHON_BASE_IMAGE"
+          docker pull "$DEBIAN_BASE_IMAGE"
+          source_dir="$(mktemp -d "$RUNNER_TEMP/mailrelay-build.XXXXXXXX")"
+          git archive HEAD | tar -xf - -C "$source_dir"
+          # Use the same image bytes even when BuildKit resolves base metadata remotely.
+          # The installed-role test must build from these same CI-only recipes.
+          sed -i \
+            -e "s|^FROM python:3\\.13-slim-bookworm |FROM $PYTHON_BASE_IMAGE |" \
+            -e "s|^FROM debian:bookworm-slim AS queue$|FROM $DEBIAN_BASE_IMAGE AS queue|" \
+            -e "s|^FROM debian:bookworm-slim$|FROM $DEBIAN_BASE_IMAGE|" \
+            "$source_dir/Dockerfile" "$source_dir/docker/keepalived.Dockerfile"
+          printf 'CI_BUILD_SOURCE=%s\n' "$source_dir" >> "$GITHUB_ENV"
+
       - name: Build images
         run: |
+          cd "$CI_BUILD_SOURCE"
           for target in worker web queue; do
             docker build --file Dockerfile --target "$target" --tag "mailrelay-$target:ci" .
           done
@@ -136,4 +158,4 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/stack-venv"
           "$RUNNER_TEMP/stack-venv/bin/python" -m pip install ansible-core==2.19.15
-          sudo env "PATH=$RUNNER_TEMP/stack-venv/bin:$PATH" CI=true python3 tests/stack_activation.py
+          sudo env "PATH=$RUNNER_TEMP/stack-venv/bin:$PATH" CI=true python3 "$CI_BUILD_SOURCE/tests/stack_activation.py"
