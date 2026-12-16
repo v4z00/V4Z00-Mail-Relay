@@ -127,13 +127,12 @@ def test_workflow_expressions_are_not_escaped():
     ]
 
 
-def test_ci_build_pins_cover_both_production_dockerfiles():
-    job = yaml.safe_load(Path(".github/workflows/ci.yml").read_text())["jobs"]["docker"]
-    assert job["env"]["PYTHON_BASE_IMAGE"] == (
+def test_ci_and_local_builds_use_the_same_verified_mirror_pins():
+    python_base = (
         "mirror.gcr.io/library/python@sha256:"
         "f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3"
     )
-    assert job["env"]["DEBIAN_BASE_IMAGE"] == (
+    debian_base = (
         "mirror.gcr.io/library/debian@sha256:"
         "e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
     )
@@ -146,10 +145,7 @@ def test_ci_build_pins_cover_both_production_dockerfiles():
             if line.startswith("FROM ") and line.split()[1] not in stages
         ]
         for path in dockerfiles
-    ] == [
-        ["python:3.13-slim-bookworm", "debian:bookworm-slim"],
-        ["debian:bookworm-slim"],
-    ]
+    ] == [[python_base, debian_base], [debian_base]]
 
 
 def test_postfix_limit_leaves_room_for_headers_and_queue_records():

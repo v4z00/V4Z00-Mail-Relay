@@ -80,25 +80,20 @@ host firewall and, where required, web egress rules.
 
 ## Docker quick start
 
-Use a new dedicated stack directory on Linux with Docker Engine 28 or later
-for reliable loopback-only port publishing. Images are built
-from this repository; the public source is available on GitHub; no container image or release has been published yet.
-Review and adapt [docker/bootstrap-example.sh](docker/bootstrap-example.sh).
-It uses non-secret SMTP environment settings to generate operator policy and an
-empty host configuration. It rejects existing configuration and secret ENV values.
-No client is authorized automatically.
+Use Linux (x86-64), Docker Engine 28 or later, and Compose 2.24.4 or later.
+The [GHCR package](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)
+is a **WIP** preview for anonymous pulls once public. Copy [docker-compose.yml](docker-compose.yml)
+and [.env.example](.env.example) into a new dedicated directory. From a checkout:
 
 ```sh
-cp examples/environment.example .env
-# Edit the non-secret settings in .env and docker/bootstrap-example.sh.
-sudo sh docker/bootstrap-example.sh
-# Securely provision existing native files; never put password values in commands.
-sudo install -o 11004 -g 11010 -m 0600 /secure/smtp-password secrets/egress/smtp_password
-sudo install -o 11003 -g 11010 -m 0600 /secure/smtp.key secrets/smtp.key
-sudo install -o 11003 -g 11010 -m 0600 /secure/smtp.crt secrets/smtp.crt
-sudo install -o 11001 -g 11011 -m 0600 /secure/relay-admin-token secrets/web/admin_token
-docker compose --profile web up -d --build --wait
+cp .env.example .env
+# Set MAIL_RELAY_IMAGE_TAG to a tested sha-<12-hex> or release version in .env.
+docker compose -f docker-compose.yml --profile web pull
 ```
+
+Follow [INSTALL.md](INSTALL.md) to bootstrap policy, install native credentials and
+start the services. It also covers copying the files without Git, HA, pinning and
+rollback, and the optional local-build overlay (no Docker Hub dependency).
 
 The web port always publishes to `127.0.0.1`; `WEB_PORT` selects the port
 (default 8080). SMTP defaults to loopback port 1587. For remote web access,
@@ -123,14 +118,14 @@ status and exports, and mutations. Mutations still require the configured Origin
 and JSON. Only the login shell, static assets and minimal `/health` probe are
 public over the app listener. The container healthcheck separately validates the
 token file. Missing or invalid token configuration keeps the API closed.
-When disabling an already running UI, also run `docker compose stop web`.
+When disabling an already running UI, also run `docker compose -f docker-compose.yml --profile web stop web`.
 Use `WEB_READ_ONLY=true` for standalone read-only viewing;
 `MANAGEMENT_MODE=ansible` enforces read-only behavior in both API and broker.
 
 For standalone account editing, start the optional service:
 
 ```sh
-docker compose --profile web --profile standalone up -d --build --wait
+docker compose -f docker-compose.yml --profile web --profile standalone up -d --pull never --no-build --wait
 ```
 
 Open **Delivery profiles**, edit or add an account, then save and activate the YAML

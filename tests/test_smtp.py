@@ -18,7 +18,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
-from app.bindings import PolicyResolver, profile_digest
+from app.bindings import Bindings, PolicyResolver, profile_digest
 from app.config import Profile, dump
 from app.revisions import Revisions, pair_id
 from app.smtp import (
@@ -27,6 +27,7 @@ from app.smtp import (
     Configuration,
     Egress,
     Ingress,
+    InvalidCredentialFile,
     MessageTooLarge,
     Readiness,
     Tokens,
@@ -177,14 +178,22 @@ def test_egress_one_recipient_and_route_removal(tmp_path, text):
 
 
 @pytest.mark.parametrize(
-    "failure",
+    "failure,reason",
     [
-        TimeoutError(),
-        smtplib.SMTPAuthenticationError(535, b"synthetic"),
-        ssl.SSLError("synthetic"),
+        (TimeoutError("private.example.org"), "provider_transport_failed"),
+        (
+            smtplib.SMTPAuthenticationError(535, b"synthetic-private-token"),
+            "provider_authentication_failed",
+        ),
+        (ssl.SSLError("private.example.org"), "provider_transport_failed"),
+        (ValueError("synthetic-private-token"), "provider_transport_failed"),
+        (
+            InvalidCredentialFile("/private/credential.txt"),
+            "provider_credential_invalid",
+        ),
     ],
 )
-def test_transient_egress_keeps_mail_queued(tmp_path, text, failure):
+def test_transient_egress_keeps_mail_queued(tmp_path, text, failure, reason, caplog):
     path = tmp_path / "config.yml"
     path.write_text(text)
 
@@ -198,6 +207,110 @@ def test_transient_egress_keeps_mail_queued(tmp_path, text, failure):
         original_content=b"Subject: Test\r\n\r\nbody",
     )
     assert asyncio.run(handler.handle_DATA(None, None, envelope)).startswith("451")
+    assert caplog.messages == [f"Egress delivery deferred ({reason})"]
+
+
+@pytest.mark.parametrize(
+    "case,reason",
+    [
+        ("bad_config", "configuration_unavailable"),
+        ("missing_route", "queue_profile_missing"),
+        ("account_mismatch", "account_mismatch"),
+        ("sender", "sender_denied"),
+        ("sender_without_route", "sender_denied_default_route"),
+        ("recipient", "recipient_denied"),
+    ],
+)
+def test_egress_local_failures_log_only_categories(
+    config, tmp_path, caplog, case, reason
+):
+    transport = MagicMock()
+    configuration = MagicMock()
+    configuration.get.return_value = config
+    handler = Egress(configuration, transport, hold=tmp_path / "hold")
+    account_profile = config.profiles[0].model_copy(deep=True)
+    if case == "account_mismatch":
+        account_profile.server = "other-private.example.org"
+    handler.bindings = Bindings.model_validate(
+        {
+            "accounts": [
+                {
+                    "profile": account_profile.model_dump(),
+                    "networks": ["127.0.0.1/32"],
+                    "senders": ["host@example.org"],
+                    "recipients": ["allowed@example.org"],
+                }
+            ]
+        }
+    )
+    if case == "bad_config":
+        configuration.get.side_effect = ValueError("private-token")
+    content = b"Subject: Private subject\r\n\r\nprivate content"
+    if case == "sender":
+        content = b"X-V4Z00-Route: smtp\r\n" + content
+    elif case == "sender_without_route":
+        # A header resembling Ingress's trace is not proof of peer identity.
+        content = (
+            b"Received: from host ([127.0.0.1]) by relay.example.org\r\n" + content
+        )
+        handler.bindings.accounts[0].recipients = ["private-recipient@example.org"]
+    elif case == "missing_route":
+        content = b"X-V4Z00-Route: private-profile\r\n" + content
+    envelope = SimpleNamespace(
+        mail_from="private@example.org"
+        if case.startswith("sender")
+        else "host@example.org",
+        rcpt_tos=["private-recipient@example.org"],
+        original_content=content,
+    )
+    assert asyncio.run(handler.handle_DATA(None, None, envelope)).startswith("451")
+    assert handler.active == 0
+    transport.assert_not_called()
+    assert caplog.messages == [f"Egress delivery deferred ({reason})"]
+
+
+def test_ingress_rewrites_only_for_verified_peer(config, tmp_path):
+    queue, transport = MagicMock(), MagicMock()
+    configuration = SimpleNamespace(get=lambda: config)
+    hold = tmp_path / "hold"
+    ingress = Ingress(configuration, queue, hold=hold)
+    egress = Egress(configuration, transport, hold=hold)
+    egress.bindings = Bindings.model_validate(
+        {
+            "accounts": [
+                {
+                    "profile": config.profiles[0].model_dump(),
+                    "networks": config.hosts[0].networks,
+                    "senders": [config.hosts[0].sender],
+                    "recipients": ["sink@example.org"],
+                }
+            ]
+        }
+    )
+    envelope = SimpleNamespace(
+        mail_from="unlisted@example.org",
+        rcpt_tos=["sink@example.org"],
+        original_content=b"X-V4Z00-Route: false\r\nSubject: test\r\n\r\nbody",
+    )
+    unverified = SimpleNamespace(peer=("198.51.100.10", 1234))
+    assert asyncio.run(ingress.handle_DATA(None, unverified, envelope)).startswith(
+        "550"
+    )
+    queue.assert_not_called()
+    source = str(ipaddress.ip_network(config.hosts[0].networks[0]).network_address)
+    verified = SimpleNamespace(peer=(source, 1234))
+    assert asyncio.run(ingress.handle_DATA(None, verified, envelope)).startswith("250")
+    sender, recipients, content = queue.call_args.args
+    assert sender == config.hosts[0].sender
+    assert b"X-V4Z00-Route: smtp\r\n" in content
+    queued = SimpleNamespace(
+        mail_from=sender, rcpt_tos=recipients, original_content=content
+    )
+    assert asyncio.run(egress.handle_DATA(None, None, queued)).startswith("250")
+    # Also preserve legacy default routing when the original sender is permitted.
+    queued.original_content = b"Subject: legacy\r\n\r\nbody"
+    assert asyncio.run(egress.handle_DATA(None, None, queued)).startswith("250")
+    assert [call.args[2] for call in transport.call_args_list] == [sender, sender]
 
 
 def test_outgoing_starttls_is_mandatory(config, monkeypatch):

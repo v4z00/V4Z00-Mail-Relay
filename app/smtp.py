@@ -23,6 +23,7 @@ from pathlib import Path
 
 from aiosmtpd.controller import Controller
 
+from .bindings import DeliveryPolicyError, DeliveryPolicyReason
 from .config import parse, revision
 from .revisions import HOLD, Revisions
 from .store import atomic_write
@@ -44,6 +45,10 @@ MAX_RECIPIENTS = 1000
 
 class MessageTooLarge(Exception):
     """Permanent size rejection; retrying the same bytes cannot succeed."""
+
+
+class InvalidCredentialFile(ValueError):
+    """A provider credential file failed the local safety checks."""
 
 
 def wire_size(content):
@@ -186,7 +191,7 @@ def read_secret(profile):
         or path.stat().st_size > 65536
         or path.stat().st_mode & 0o077
     ):
-        raise ValueError("Invalid secret file")
+        raise InvalidCredentialFile("Invalid secret file")
     return path.read_text().rstrip("\r\n")
 
 
@@ -324,32 +329,45 @@ class Egress:
         if self.hold.exists():
             return "451 4.3.0 Activation in progress; retained in queue"
         self.active += 1
+        reason = "configuration_unavailable"
+        used_default_route = False
         try:
             config, bindings = self.snapshot()
+            reason = "queue_message_invalid"
             message = BytesParser(policy=policy.SMTP).parsebytes(
                 envelope.original_content
             )
             routes = message.get_all(ROUTE_HEADER, [])
             if len(routes) > 1:
+                log.warning("Egress delivery deferred (queue_route_ambiguous)")
                 return "451 4.3.0 Ambiguous queue route"
             route = str(routes[0]).strip() if routes else None
             sender, recipient = envelope.mail_from, envelope.rcpt_tos[0]
+            reason = "account_policy_unavailable"
             if sender in ("", "<>"):
                 if bindings is None:
+                    log.warning("Egress delivery deferred (account_policy_unavailable)")
                     return "451 4.3.0 Return account policy unavailable"
                 profile = bindings.bounce_profile(config.profiles, recipient)
                 if route is not None and route != profile.id:
+                    log.warning("Egress delivery deferred (return_route_mismatch)")
                     return "451 4.3.0 Queue route does not match return account"
                 sender = ""
             else:
-                route = config.default_profile if route is None else route
+                used_default_route = route is None
+                if used_default_route:
+                    route = config.default_profile
                 profile = next((p for p in config.profiles if p.id == route), None)
                 if not profile:
+                    log.warning("Egress delivery deferred (queue_profile_missing)")
                     return "451 4.3.0 Queued profile no longer configured"
                 if bindings:
                     bindings.delivery(profile, sender, recipient)
+            reason = "queue_message_invalid"
             if ROUTE_HEADER in message:
                 del message[ROUTE_HEADER]
+            content = message.as_bytes()
+            reason = "provider_transport_failed"
             async with self.limit:
                 await asyncio.to_thread(
                     self.transport,
@@ -357,7 +375,7 @@ class Egress:
                     config.hostname,
                     sender,
                     recipient,
-                    message.as_bytes(),
+                    content,
                     self.tokens,
                 )
             return "250 2.0.0 Upstream accepted message"
@@ -377,7 +395,15 @@ class Egress:
                 else "451 4.3.0 Upstream temporarily unavailable"
             )
         except Exception as exc:
-            log.warning("Upstream delivery deferred (%s)", type(exc).__name__)
+            if isinstance(exc, DeliveryPolicyError):
+                reason = exc.reason
+                if used_default_route and reason == DeliveryPolicyReason.SENDER_DENIED:
+                    reason = "sender_denied_default_route"
+            elif isinstance(exc, InvalidCredentialFile):
+                reason = "provider_credential_invalid"
+            elif isinstance(exc, smtplib.SMTPAuthenticationError):
+                reason = "provider_authentication_failed"
+            log.warning("Egress delivery deferred (%s)", reason)
             return "451 4.3.0 Delivery deferred; retained in queue"
         finally:
             self.active -= 1

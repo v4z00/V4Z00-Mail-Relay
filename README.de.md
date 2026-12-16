@@ -84,25 +84,21 @@ Host-Firewall sowie bei Bedarf Egress-Regeln für die UI einsetzen.
 
 ## Docker-Schnellstart
 
-Ein neues eigenes Stack-Verzeichnis auf Linux mit Docker Engine ab Version 28
-verwenden, damit veröffentlichte Loopback-Ports nicht von außen erreichbar sind.
-Die Images werden aus diesem Repository gebaut; der Quellcode ist öffentlich auf GitHub; ein Container-Image und GitHub-Release
-sind noch nicht veröffentlicht. [docker/bootstrap-example.sh](docker/bootstrap-example.sh)
-prüfen und anpassen. Das Skript erzeugt aus nicht geheimen SMTP-Umgebungswerten
-Kontorichtlinie und leere Hostkonfiguration. Vorhandene Konfiguration und Secret-
-ENV-Werte werden abgewiesen. Es wird kein Client automatisch freigegeben.
+Linux (x86-64), Docker Engine ab Version 28 und Compose ab 2.24.4 verwenden.
+Das [GHCR-Paket](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)
+ist eine **WIP**-Vorschau, die bei öffentlicher Sichtbarkeit ohne Anmeldung geladen werden kann.
+[docker-compose.yml](docker-compose.yml) und [.env.example](.env.example) in ein
+neues Stack-Verzeichnis kopieren. Aus einem Checkout:
 
 ```sh
-cp examples/environment.example .env
-# Nicht geheime Einstellungen in .env und docker/bootstrap-example.sh anpassen.
-sudo sh docker/bootstrap-example.sh
-# Vorhandene native Dateien sicher übernehmen; keine Passwortwerte in Befehle schreiben.
-sudo install -o 11004 -g 11010 -m 0600 /secure/smtp-password secrets/egress/smtp_password
-sudo install -o 11003 -g 11010 -m 0600 /secure/smtp.key secrets/smtp.key
-sudo install -o 11003 -g 11010 -m 0600 /secure/smtp.crt secrets/smtp.crt
-sudo install -o 11001 -g 11011 -m 0600 /secure/relay-admin-token secrets/web/admin_token
-docker compose --profile web up -d --build --wait
+cp .env.example .env
+# In .env einen geprüften sha-<12-hex>-Tag oder eine Release-Version setzen.
+docker compose -f docker-compose.yml --profile web pull
 ```
+
+[INSTALL.md](INSTALL.md) beschreibt die Einrichtung der Kontorichtlinie und nativen
+Zugangsdaten, den Start sowie Kopieren ohne Git, HA, feste Tags, Rückweg und den
+optionalen lokalen Build ohne Docker-Hub-Abhängigkeit.
 
 Der Web-Port wird immer an `127.0.0.1` gebunden; `WEB_PORT` legt den Port fest
 (standardmäßig 8080). SMTP verwendet standardmäßig Loopback-Port 1587. Für
@@ -132,13 +128,13 @@ Der Container-Healthcheck prüft zusätzlich die Token-Datei. Ohne gültig
 bereitgestelltes Token bleibt die API gesperrt.
 
 Ohne `--profile web` startet keine UI. Eine bereits laufende UI zusätzlich mit
-`docker compose stop web` stoppen. `WEB_READ_ONLY=true` erlaubt eigenständige
+`docker compose -f docker-compose.yml --profile web stop web` stoppen. `WEB_READ_ONLY=true` erlaubt eigenständige
 Leseansicht. `MANAGEMENT_MODE=ansible` erzwingt Schreibschutz in API und Broker.
 
 Für die Kontobearbeitung im Standalone-Modus den optionalen Dienst starten:
 
 ```sh
-docker compose --profile web --profile standalone up -d --build --wait
+docker compose -f docker-compose.yml --profile web --profile standalone up -d --pull never --no-build --wait
 ```
 
 Unter **Versandprofile** ein Konto bearbeiten oder hinzufügen. Anschließend den

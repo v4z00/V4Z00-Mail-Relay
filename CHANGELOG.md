@@ -1,5 +1,29 @@
 # Changelog / Änderungsverlauf
 
+## Unreleased / Staging – 2026-12-16
+
+- Egress reports fixed deferral categories, including sender denied after
+  missing-route default selection, without logging addresses, payloads or
+  credentials. The original SMTP sender policy and retry response are kept.
+  Postfix rejects new local `sendmail`/`postdrop` submissions; submit over
+  the authorized Ingress instead. Existing queued mail needs a separate
+  operator decision if its origin cannot be verified.
+- The WIP GHCR pipeline smoke-tests and publishes worker, queue, web and
+  Keepalived with commit pins. See [INSTALL.md](INSTALL.md) for registry
+  Compose, tag pinning, rollback and the optional local build. Dockerfiles
+  use the verified CI mirror digests; Ansible retains its existing activation
+  path and queue volume.
+
+- Egress meldet feste Kategorien, auch für abgewiesene Absender bei fehlender
+  Route und Verwendung des Standardprofils. Absenderregeln und SMTP-Retry
+  bleiben gleich; Adressen, Inhalte und Zugangsdaten fehlen in den Logs.
+  Postfix sperrt neue lokale `sendmail`/`postdrop`-Einlieferungen. Vorhandene
+  Nachrichten ohne belegte Herkunft erfordern eine separate Betreiberentscheidung.
+- GHCR-WIP-Pipeline für alle vier Images nach Smoke-Tests; geprüfte
+  Spiegel-Digests gelten auch für lokale Builds. [INSTALL.md](INSTALL.md)
+  beschreibt Compose, Pin, Rückweg und lokalen Build. Ansible-Aktivierung und
+  Queue-Volume bleiben erhalten.
+
 ## s0.2.7 – 2026-12-16
 
 Ansible deployments now validate and activate mail configuration and account policy

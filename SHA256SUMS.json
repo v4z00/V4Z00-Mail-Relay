@@ -4,6 +4,10 @@
       "mode": "0644",
       "sha256": "5929262cea2276c18d02b38a4db271f93dc771563e8bc526b7624cc161e0bc6b"
     },
+    ".env.example": {
+      "mode": "0644",
+      "sha256": "0c01e836215b7067b3d6f0087e46c199d92a7a3bb0fbd6ebeaa9d685b7a656f4"
+    },
     ".githooks/pre-commit": {
       "mode": "0755",
       "sha256": "c64bf61e15b98c8be3bf45a5181de33ee93a187261cc3fe0660be3fea065166d"
@@ -24,9 +28,13 @@
       "mode": "0644",
       "sha256": "ba3db4c171f8d66619e6d753c792eabb03a305291fb2df8b9676d889fa578ace"
     },
+    ".github/scripts/publish-ghcr.sh": {
+      "mode": "0644",
+      "sha256": "915edd50aa2efab2ae3fb872e2fdf4a81be67034635e83698933c75054c60a24"
+    },
     ".github/workflows/ci.yml": {
       "mode": "0644",
-      "sha256": "3e869a659d5b56ebcf4e7d07529f513fb3015731645f7d63bd8ca0555408253b"
+      "sha256": "ce622146e194ff03aa62138e42b72442ea98e39257914f1e6a55a4dd3b9d25bf"
     },
     ".gitignore": {
       "mode": "0644",
@@ -38,15 +46,19 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "7bddbbdcb48956782f3d2688eb32dc03cdbd88f118558fd2b348bbece39bbd5a"
+      "sha256": "f0655af0d5416408fe7ce5db1511cfd700b3761064bf8ab8f9207a9073866440"
     },
     "Dockerfile": {
       "mode": "0644",
-      "sha256": "1da18b548fe164e3d835225099fc07dc4e0e004e07dfc4db8d7aedf55609929d"
+      "sha256": "d319cdd637f4c77bacc8ab33ab5f15ca049857ef387fee76863a66079d396fb1"
     },
     "Dockerfile.dockerignore": {
       "mode": "0644",
       "sha256": "2ecd103d03ef53c7b952ee42fc8a473d019e273c50b6bc9c68728fa53e6c5dca"
+    },
+    "INSTALL.md": {
+      "mode": "0644",
+      "sha256": "c8131341e8c34e922c94167298db1437cd6aa88ae45d28a88bea7507fcae361e"
     },
     "LICENSE": {
       "mode": "0644",
@@ -54,15 +66,15 @@
     },
     "PUBLIC_FILES.txt": {
       "mode": "0644",
-      "sha256": "ebd6a2772f4d42efc8bc9c28872a2780f1cf3e0e873e55502e1f4aa21381022d"
+      "sha256": "5fcc015a8cc5803b3d64f1af79f4b82ca04748f02ab577701414eef324b4523c"
     },
     "README.de.md": {
       "mode": "0644",
-      "sha256": "f6fda13c915a3e486dab48b7b3b945a149006fbff1ae09fb140df469bd15a2ae"
+      "sha256": "9f98c452c0c52cd065ca16de8556fa380ec615412a6d7a56088bc950ef62c33c"
     },
     "README.md": {
       "mode": "0644",
-      "sha256": "e15d16d4c4ca8512af499d1acae76a2ccc47455f63a18bd87394d52c3138f4af"
+      "sha256": "87a8d9942106ca07930bfe9daa84ff04d11439b6b2f816bd7d013b8ed05ba770"
     },
     "SECURITY.md": {
       "mode": "0644",
@@ -134,7 +146,7 @@
     },
     "app/bindings.py": {
       "mode": "0644",
-      "sha256": "6d73f410380c7b8c1ef823e6f9d800a93d5e14fd51a865974d4613163e083e74"
+      "sha256": "3aeea1b0913aded7c140f5aef2eabfec7c1e0c9963fe2de46d7c744d48a790b9"
     },
     "app/broker.py": {
       "mode": "0644",
@@ -162,7 +174,7 @@
     },
     "app/smtp.py": {
       "mode": "0644",
-      "sha256": "dd3e4caafeed19115530127fd7ed612e67523a68aa881153559c1340feccfbd1"
+      "sha256": "d50573e5e8f495cbbfa25c4bad8cf4ef0c105836632f4e3de6940d2fc3ce9ad3"
     },
     "app/static/app.js": {
       "mode": "0644",
@@ -220,6 +232,18 @@
       "mode": "0644",
       "sha256": "8af54dd0693798f051f87f3018e0bfa7e1d68eb428365e3c0748e2e8c5f71a44"
     },
+    "docker-compose.build.yml": {
+      "mode": "0644",
+      "sha256": "580b0ed1467fcc378554fe6644b2527e327ccfcbf3bde6af7da43abc5fbab5ca"
+    },
+    "docker-compose.ha.yml": {
+      "mode": "0644",
+      "sha256": "562037f0bf5e3df83057e2a410f91ea3168659ff96c2a9a1257f938a9e7ed112"
+    },
+    "docker-compose.yml": {
+      "mode": "0644",
+      "sha256": "1b2f63b397fa7dc371d4f7af9b3beb9c9c2773ed54199f767ad6c41bc05cdc2a"
+    },
     "docker/bootstrap-example.sh": {
       "mode": "0755",
       "sha256": "cfdc87d8faedaadacd3bd6376c290c0566b0c9791e8662c3531a1bfd880691f6"
@@ -230,7 +254,7 @@
     },
     "docker/keepalived.Dockerfile": {
       "mode": "0644",
-      "sha256": "586009c8f37e912619bf2f65c85c098f80e4602f2c7eabbc1b807870fc580d31"
+      "sha256": "0fde50ffe8ec0a9cc3559894fe1283a99436d065b90de90f8ee13fb022f05d94"
     },
     "docker/keepalived.Dockerfile.dockerignore": {
       "mode": "0644",
@@ -238,7 +262,7 @@
     },
     "docker/main.cf": {
       "mode": "0644",
-      "sha256": "c4167eb5e0248fa741a5dcde244ba7972515db9f7d389023f2bf84cb0529e590"
+      "sha256": "029915b8cfdf700590b6dcd40a42979a7217c4ca5f3b24112f0307a8de5b1ae1"
     },
     "docker/master.cf": {
       "mode": "0644",
@@ -290,7 +314,7 @@
     },
     "tests/compose_matrix.py": {
       "mode": "0644",
-      "sha256": "3ec1943f8c6e8ad1cfabbdd67c11d2f8ce013a89eb510bf0fe684ba1378b67b4"
+      "sha256": "556201a660dde02c8228eaabaa12296437e4c46f6533d01bcc6324e57eac4523"
     },
     "tests/conftest.py": {
       "mode": "0644",
@@ -350,7 +374,7 @@
     },
     "tests/test_packaging.py": {
       "mode": "0644",
-      "sha256": "033c4dd06140f5c580ebc84dd34229d31b636c3bf96076758b4287d452631b3d"
+      "sha256": "d6b99778118db480b956b3efc341c8b63b07c534cdab4d6a3fe98f46693fc837"
     },
     "tests/test_provisioning.py": {
       "mode": "0644",
@@ -358,7 +382,7 @@
     },
     "tests/test_smtp.py": {
       "mode": "0644",
-      "sha256": "2d22c1c10d4d5ff84d84d0ac859fc1e5ff8d7737ccb61a0edf1bfb6184e09ba7"
+      "sha256": "c8546c0b98114faabca27b4f5c4728761b508c55a49d971bd184393679af0398"
     },
     "tools/activate_revision.py": {
       "mode": "0644",

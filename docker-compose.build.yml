@@ -1,0 +1,15 @@
+# Apply after docker-compose.yml from a checkout. Local tags never target GHCR.
+x-worker-build: &worker-build
+  image: v4z00-mailrelay-worker:${MAIL_RELAY_IMAGE_TAG:-staging}
+  build: {context: ., target: worker}
+services:
+  broker: *worker-build
+  relay: *worker-build
+  egress: *worker-build
+  provisioner: *worker-build
+  queue:
+    image: v4z00-mailrelay-queue:${MAIL_RELAY_IMAGE_TAG:-staging}
+    build: {context: ., target: queue}
+  web:
+    image: v4z00-mailrelay-web:${MAIL_RELAY_IMAGE_TAG:-staging}
+    build: {context: ., target: web}

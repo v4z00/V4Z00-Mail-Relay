@@ -10,6 +10,9 @@ smtpd_relay_restrictions = permit_mynetworks, reject
 smtpd_recipient_restrictions = permit_mynetworks, reject
 smtpd_sasl_auth_enable = no
 smtpd_tls_security_level = none
+# Ingress submits via loopback SMTP and applies the verified host's sender rule.
+# Do not allow sendmail/postdrop to bypass ingress through the local maildrop.
+authorized_submit_users =
 relayhost = [127.0.0.1]:2526
 smtp_tls_security_level = none
 smtp_sasl_auth_enable = no
