@@ -27,7 +27,7 @@ nicht allein mit der bisherigen Dateiablage; die Rolle übernimmt sie als ersten
 Rückfallstand. Neu erstellte Container einplanen. Standalone-Läufe überschreiben die
 Kontorichtlinie nicht mehr mit `mailrelay_server_accounts`.
 
-## s0.2.6 – 2026-12-15
+## 0.2.6 – 2026-12-16
 
 The web API now requires a relay-specific admin token for reads and mutations,
 including on loopback and in read-only mode. The web port publishes only to host
