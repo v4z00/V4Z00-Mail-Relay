@@ -4,7 +4,7 @@
 
 [Back to README](README.md)
 
-**WIP:** The 0.2.7 source is a development preview. The registry procedure uses
+The staging registry example uses
 the image set and matching Compose files from the tested staging commit
 `3978c9340ab04614d2d62551ea9575e44472f296`.
 
@@ -17,8 +17,6 @@ the image set and matching Compose files from the tested staging commit
 - [HA, update and rollback](#ha-update-and-rollback)
 - [Optional local build](#optional-local-build)
 - [Diagnose a deferred queue entry](#diagnose-a-deferred-queue-entry)
-
-> **WORK IN PROGRESS (WIP)** — Development preview.
 
 Use Linux x86-64, Docker Engine 28+, and Docker Compose 2.24.4+. The
 [GHCR package](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)

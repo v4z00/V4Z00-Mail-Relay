@@ -50,7 +50,7 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "5e34484c1e6f3853e9efa9725af94e84f0fd9dcfdadd1a6ce2654d0e0427f2b3"
+      "sha256": "d40cdd9fc0baa80b22a044173adfb0a0e82778c26aeb90d22abed73cb1951928"
     },
     "Dockerfile": {
       "mode": "0644",
@@ -62,11 +62,11 @@
     },
     "INSTALL.de.md": {
       "mode": "0644",
-      "sha256": "31d2687da601b695efce1546ae930b239c596cce95e0d5872c2a77d9e36442fd"
+      "sha256": "f96724fefa06b0c3ceb4dc83b2f3d8be2bfce70c04b67becae7513bbe670a10d"
     },
     "INSTALL.md": {
       "mode": "0644",
-      "sha256": "3569dcd52a420e61a4338f3986027e046184258370f72fd8968ae57dec4cc3cf"
+      "sha256": "1b49ffa2d0556d2e5a5fe6c124432fbfeb23319a305e13ee08f9455f438e6133"
     },
     "LICENSE": {
       "mode": "0644",
@@ -78,11 +78,11 @@
     },
     "README.de.md": {
       "mode": "0644",
-      "sha256": "de60a24b0cf7c85043b6a604a942cb37ac4537e7d9192d0fd3bccd47a5ff18f9"
+      "sha256": "6af555f7c45290a65df31ace1bdf033131079f3d946a8644244aea81c423ac18"
     },
     "README.md": {
       "mode": "0644",
-      "sha256": "418a669e5dab6a30afd128a9e06e83626b0d05372731ad53465c20481d1d7fbb"
+      "sha256": "b3e0d0d1cda05d1ace60c3efd40d1da1048b76724632981cc65357148acb734b"
     },
     "SECURITY.md": {
       "mode": "0644",

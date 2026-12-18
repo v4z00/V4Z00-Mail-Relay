@@ -4,9 +4,10 @@
 
 [![CI (staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml/badge.svg?branch=staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml?query=branch%3Astaging)
 
-> **WORK IN PROGRESS (WIP)** — Entwicklungsvorschau; keine Produktivfreigabe.
+`v0.2.7` ist ein Stable-Release des Add-ons. Die Provider-Antwort `550`
+bei leerem SMTP-Umschlagabsender wird weiter untersucht.
 
-`main` enthält den Quellstand der Vorschau 0.2.7 mit Registry-Compose,
+Version 0.2.7 enthält Registry-Compose,
 Revisionsaktivierung und Rückweg. Der unten beschriebene getestete Image-Satz
 bleibt an den ursprünglichen Staging-Commit gebunden. Der Controller-Katalog
 verwendet den deutschen Standardtitel und behält die englische Übersetzung.
@@ -147,7 +148,7 @@ Für die Registry-Installation die Compose-Dateien zum Commit der getesteten
 Images verwenden.
 Linux (x86-64), Docker Engine ab Version 28 und Compose ab 2.24.4 verwenden.
 Das [GHCR-Paket](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)
-ist eine **WIP**-Vorschau. Alle vier Images des getesteten Staging-Pins
+enthält auch die Staging-Vorschau. Alle vier Images des getesteten Staging-Pins
 `sha-3978c9340ab0` wurden anonym geladen; vor erneuter Nutzung alle vier Digests prüfen.
 [docker-compose.yml](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/docker-compose.yml) und [.env.example](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/.env.example) in ein
 neues Stack-Verzeichnis kopieren. Aus einem Checkout:
@@ -328,8 +329,8 @@ Add-on-Vertrag und SHA-256-Manifest installieren die Quellen unter
 `playbooks/services/mailrelay` und den eigenen Hilfebefehl `mail-relay`.
 Der Bezug startet keine Container, importiert keine Secrets, versendet keine
 Nachricht und stellt keine Clients um. Das Deployment bleibt ein ausdrücklich
-begrenzter Ansible-Auftrag. Auch `main` und `staging` sind WIP; die Registrierung
-bedeutet keine Produktivabnahme. Bereits registrierte Module gehören zur gleichen
+begrenzter Ansible-Auftrag. Die Registrierung bedeutet keine Produktivabnahme.
+Bereits registrierte Module gehören zur gleichen
 Update-Transaktion; deren vorgeschlagene Änderungen ebenfalls prüfen.
 
 ## Lokale Tests
@@ -372,4 +373,4 @@ Veröffentlicht unter der [MIT-Lizenz](LICENSE).
 | [Ansible-TUI](https://github.com/v4z00/Ansible-TUI/blob/main/README.de.md) | Terminaloberfläche, Katalog und Aufträge |
 | [Ansible-SSS](https://github.com/v4z00/Ansible-SSS/blob/main/README.de.md) | Geheimnisteilung als eigenes Projekt oder Add-on |
 | [Windows-Core-DC](https://github.com/v4z00/Windows-Core-DC/blob/main/README.de.md) | PowerShell-Werkzeuge für Domänencontroller |
-| [V4Z00-Mail-Relay](README.de.md) | SMTP-Relay mit Postfix und Compose (WIP) |
+| [V4Z00-Mail-Relay](README.de.md) | SMTP-Relay mit Postfix und Compose |

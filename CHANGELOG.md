@@ -1,31 +1,22 @@
 # Changelog / Änderungsverlauf
 
-## Unreleased / Unveröffentlicht — 2026-12-18
+## 0.2.7 — 2026-12-18
 
-The controller command metadata uses the existing German translation as its
-default title and keeps the English title for English catalogs. No deployment
-steps are required. The upstream delivery check for SMTP null senders remains
-open.
+The stable add-on includes revision-based activation and rollback, stricter
+queue safeguards, and null-sender routing for a uniquely permitted account.
+The controller catalog defaults to German and retains its English translation.
+The release tag triggers CI to publish versioned GHCR images. Publication does
+not deploy the add-on or change running containers. The provider's `550`
+response when delivering mail with an empty SMTP envelope sender remains under
+investigation.
 
-Die Metadaten des Controller-Befehls verwenden die vorhandene deutsche
-Übersetzung als Standardtitel. Der englische Titel bleibt im englischen
-Katalog erhalten. Es sind keine Deployment-Schritte nötig. Die Prüfung der
-Provider-Zustellung für leere SMTP-Absender bleibt offen.
-
-## 0.2.7 WIP — 2026-12-18
-
-The preview source is integrated into `main` with the reviewed bilingual
-documentation and protected English controller catalog title. The controller
-validator expects a German default title; upstream `550` responses for null
-senders also remain unresolved. Main CI builds and tests the source without
-publishing registry images. No deployment steps are required for this merge.
-
-Der Vorschau-Quellstand ist in `main` integriert. Die geprüfte zweisprachige
-Dokumentation und der geschützte englische Controller-Katalogtitel bleiben
-erhalten. Der Controller-Validator erwartet einen deutschen Standardtitel;
-die Provider-Antwort `550` bei leeren Absendern bleibt ebenfalls ungeklärt.
-Main-CI baut und prüft den Stand ohne Registry-Veröffentlichung.
-Der Merge erfordert keine Deployment-Schritte.
+Das Stable-Add-on enthält revisionsbasierte Aktivierung mit Rückweg, strengere
+Queue-Schutzprüfungen und Routing für leere SMTP-Umschlagabsender bei eindeutig
+berechtigtem Konto. Der Controller-Katalog verwendet Deutsch als Standard und
+behält die englische Übersetzung. Der Release-Tag startet die Veröffentlichung
+versionierter GHCR-Images durch CI. Dabei werden weder das Add-on ausgerollt
+noch laufende Container geändert. Die Provider-Antwort `550` bei der Zustellung
+mit leerem SMTP-Umschlagabsender wird weiter untersucht.
 
 ## Unreleased / Staging – 2026-12-17
 

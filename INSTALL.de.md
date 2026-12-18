@@ -4,8 +4,7 @@
 
 [Zurück zur README](README.de.md)
 
-> **WIP:** Der 0.2.7-Quellstand ist eine Entwicklungsvorschau.
-> Die Registry-Anleitung verwendet die getesteten Images und passenden
+> Das Staging-Beispiel für die Registry verwendet die getesteten Images und passenden
 > Compose-Dateien vom Staging-Commit `3978c9340ab04614d2d62551ea9575e44472f296`.
 
 ## Inhaltsverzeichnis
@@ -49,7 +48,7 @@ Weitere Sicherheitshinweise stehen in der [README](README.de.md).
 
 Linux x86-64, Docker Engine 28+ und Compose 2.24.4+ verwenden. Das
 [GHCR-Paket](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)
-ist eine WIP-Vorschau. Alle vier Images des getesteten Staging-Satzes
+enthält auch die Staging-Vorschau. Alle vier Images des getesteten Staging-Satzes
 `sha-3978c9340ab0` wurden erfolgreich anonym geladen; die vier Digests vor
 erneuter Nutzung überprüfen. Ein Push nach `main` prüft den Quellstand, ohne
 einen neuen Image-Satz zu veröffentlichen. Sicherheitsregeln vor Freigabe

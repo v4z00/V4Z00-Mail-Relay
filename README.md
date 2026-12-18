@@ -4,9 +4,10 @@
 
 [![CI (staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml/badge.svg?branch=staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml?query=branch%3Astaging)
 
-> **WORK IN PROGRESS (WIP)** — Development preview; not a production release.
+`v0.2.7` is a stable add-on release. Upstream `550` responses for empty SMTP
+envelope senders remain under investigation.
 
-`main` includes the 0.2.7 preview source: registry Compose, revision activation
+Version 0.2.7 includes registry Compose, revision activation
 and rollback. The tested registry image set below is pinned to the original
 staging commit. The controller catalog uses a German metadata default and
 keeps its English translation. Upstream delivery of reports with an empty
@@ -140,7 +141,7 @@ credentials or message data. See [INSTALL.md](INSTALL.md).
 For the registry path, use the Compose files from the same commit as the
 tested images. Use Linux (x86-64), Docker Engine 28 or later, and Compose 2.24.4 or later.
 The [GHCR package](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)
-is a **WIP** preview. All four images for tested staging pin `sha-3978c9340ab0`
+also hosts the staging preview. All four images for tested staging pin `sha-3978c9340ab0`
 were pulled anonymously; recheck all four digests before use. Copy [docker-compose.yml](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/docker-compose.yml)
 and [.env.example](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/.env.example) into a new dedicated directory. From the pinned checkout:
 
@@ -310,8 +311,8 @@ The add-on contract and SHA-256 manifest install source under
 `playbooks/services/mailrelay` and the separate `mail-relay` help command.
 Downloading/updating this add-on does not start containers, import secrets,
 send messages or switch existing clients. Deployment remains an explicit,
-limited Ansible run. `main` and `staging` are both WIP; no production acceptance
-is implied by registering the module. Existing registered modules participate in
+limited Ansible run. Registering the module does not constitute production acceptance.
+Existing registered modules participate in
 the same update transaction, so review their proposed changes too.
 
 ## Local tests
@@ -353,4 +354,4 @@ Released under the [MIT License](LICENSE).
 | [Ansible-TUI](https://github.com/v4z00/Ansible-TUI/blob/main/README.md) | Terminal interface, catalog and jobs |
 | [Ansible-SSS](https://github.com/v4z00/Ansible-SSS/blob/main/README.md) | Secret sharing as a separate project or add-on |
 | [Windows-Core-DC](https://github.com/v4z00/Windows-Core-DC/blob/main/README.md) | PowerShell tools for domain controllers |
-| [V4Z00-Mail-Relay](README.md) | SMTP relay with Postfix and Compose (WIP) |
+| [V4Z00-Mail-Relay](README.md) | SMTP relay with Postfix and Compose |
