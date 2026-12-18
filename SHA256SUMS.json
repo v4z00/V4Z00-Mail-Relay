@@ -314,7 +314,7 @@
     },
     "requirements.txt": {
       "mode": "0644",
-      "sha256": "167a809c8aa4fc360a666f8dceb9e2eac4019d8db0bc47a62bf1305ed255253b"
+      "sha256": "7eb782bdbaefc5c68b9500e6a01c0ad7302b7534a9e572e608247c1262307a6b"
     },
     "ruff.toml": {
       "mode": "0644",
