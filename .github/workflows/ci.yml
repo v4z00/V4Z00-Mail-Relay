@@ -217,4 +217,4 @@ jobs:
       - name: Publish the tested images
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/publish-ghcr.sh
+        run: bash ci/publish-ghcr.sh

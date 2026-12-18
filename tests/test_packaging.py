@@ -115,7 +115,9 @@ def test_security_options_are_quoted_whole_strings():
 def test_workflow_expressions_are_not_escaped():
     text = Path(".github/workflows/ci.yml").read_text()
     assert "\\$" not in text
-    job = yaml.safe_load(text)["jobs"]["checks"]
+    jobs = yaml.safe_load(text)["jobs"]
+    assert jobs["ghcr"]["steps"][-1]["run"] == "bash ci/publish-ghcr.sh"
+    job = jobs["checks"]
     assert job["name"] == "${{ matrix.name }}"
     assert job["container"] == "${{ matrix.container }}"
     assert [entry["container"] for entry in job["strategy"]["matrix"]["include"]] == [

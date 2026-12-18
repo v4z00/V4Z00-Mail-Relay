@@ -4,9 +4,9 @@
 
 [Back to README](README.md)
 
-The staging registry example uses
-the image set and matching Compose files from the tested staging commit
-`3978c9340ab04614d2d62551ea9575e44472f296`.
+The registry example uses the tested staging images from commit
+`3978c9340ab04614d2d62551ea9575e44472f296`. The Compose files and environment
+template in `v0.2.8` match the tested files.
 
 ## Contents
 
@@ -57,15 +57,15 @@ Use the pinned files below with the tested registry image set.
 
 ## Copy Compose and `.env`
 
-In a new dedicated directory, copy [docker-compose.yml](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/docker-compose.yml) and
-[.env.example](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/.env.example), or download them directly:
+In a new dedicated directory, copy [docker-compose.yml](docker-compose.yml)
+and [env.example](env.example) from `v0.2.8`, or download them directly:
 
 ```sh
-ref=3978c9340ab04614d2d62551ea9575e44472f296
+ref=v0.2.8
 raw="https://raw.githubusercontent.com/v4z00/V4Z00-Mail-Relay/$ref"
 curl -fsSL "$raw/docker-compose.yml" -o docker-compose.yml
-curl -fsSL "$raw/.env.example" -o .env.example
-cp .env.example .env
+curl -fsSL "$raw/env.example" -o env.example
+cp env.example .env
 ```
 
 Edit `.env`: set `MAIL_RELAY_IMAGE_TAG=sha-3978c9340ab0` and configure the
@@ -75,13 +75,14 @@ selects the whole set: the worker tag has no prefix; the companion image tags
 use `queue-`, `web-` or `keepalived-` before the same value. The CI publish
 summary lists the tested SHA tags and their digests.
 
-`sha-3978c9340ab0` identifies the tested staging image set. A push to `main`
-checks source without publishing a new image set. Verify availability and the
-four matching image digests independently before use.
+`sha-3978c9340ab0` identifies the tested staging image set. The `v0.2.8`
+release tag triggers CI to publish the `0.2.8` image tags. For the release
+image set, use `MAIL_RELAY_IMAGE_TAG=0.2.8` only after independently verifying
+availability and all four matching image digests.
 
 ### Non-secret staging settings
 
-The staging `.env.example` contains these 17 settings. Values in `.env` must
+The `env.example` template contains these 17 settings. Values in `.env` must
 not contain passwords or private keys; the password setting is a file path.
 The eight bootstrap settings are consumed only when initializing a new stack.
 

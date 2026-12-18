@@ -4,8 +4,9 @@
 
 [Zurück zur README](README.de.md)
 
-> Das Staging-Beispiel für die Registry verwendet die getesteten Images und passenden
-> Compose-Dateien vom Staging-Commit `3978c9340ab04614d2d62551ea9575e44472f296`.
+Das Registry-Beispiel verwendet die getesteten Staging-Images vom Commit
+`3978c9340ab04614d2d62551ea9575e44472f296`. Die Compose-Dateien und die
+Umgebungsvorlage in `v0.2.8` entsprechen den getesteten Dateien.
 
 ## Inhaltsverzeichnis
 
@@ -50,22 +51,18 @@ Linux x86-64, Docker Engine 28+ und Compose 2.24.4+ verwenden. Das
 [GHCR-Paket](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)
 enthält auch die Staging-Vorschau. Alle vier Images des getesteten Staging-Satzes
 `sha-3978c9340ab0` wurden erfolgreich anonym geladen; die vier Digests vor
-erneuter Nutzung überprüfen. Ein Push nach `main` prüft den Quellstand, ohne
-einen neuen Image-Satz zu veröffentlichen. Sicherheitsregeln vor Freigabe
-eines Listeners prüfen.
+erneuter Nutzung überprüfen. Sicherheitsregeln vor Freigabe eines Listeners
+prüfen.
 
-Zum Image-Satz gehören diese gepinnten Dateien:
-[docker-compose.yml](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/docker-compose.yml)
-und [.env.example](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/.env.example).
-Sie lassen sich in ein neues dediziertes Verzeichnis kopieren oder unter dem
-vollständigen Commit laden:
+[docker-compose.yml](docker-compose.yml) und [env.example](env.example) aus
+`v0.2.8` in ein neues dediziertes Verzeichnis kopieren oder direkt laden:
 
 ```sh
-ref=3978c9340ab04614d2d62551ea9575e44472f296
+ref=v0.2.8
 raw="https://raw.githubusercontent.com/v4z00/V4Z00-Mail-Relay/$ref"
 curl -fsSL "$raw/docker-compose.yml" -o docker-compose.yml
-curl -fsSL "$raw/.env.example" -o .env.example
-cp .env.example .env
+curl -fsSL "$raw/env.example" -o env.example
+cp env.example .env
 ```
 
 In `.env` ausschließlich nicht geheime Werte anpassen.
@@ -76,9 +73,14 @@ anderer Tags nicht voraussetzen. Ein Wert wählt den gesamten Satz: Worker ohne 
 nennt SHA-Tags und Digests; Verfügbarkeit und alle vier Digests unabhängig
 prüfen. Eine Paketversion ist nicht automatisch ein signiertes Release.
 
+Der Release-Tag `v0.2.8` startet die Veröffentlichung der Image-Tags `0.2.8`
+durch CI. Für den Release-Image-Satz `MAIL_RELAY_IMAGE_TAG=0.2.8` erst setzen,
+wenn Verfügbarkeit und alle vier passenden Image-Digests unabhängig geprüft sind.
+
 ### Nicht geheime Variablen
 
-Die acht Bootstrap-Einstellungen wirken nur bei einer neuen Initialisierung.
+Die Vorlage `env.example` enthält diese 17 Einstellungen. Die acht
+Bootstrap-Einstellungen wirken nur bei einer neuen Initialisierung.
 
 | Variable | Bedeutung |
 |---|---|

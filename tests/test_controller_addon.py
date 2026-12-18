@@ -71,3 +71,16 @@ def test_bilingual_addon_help_matches_controller_contract():
                 for item in addon["payload"]
             )
         assert hashlib.sha256(Path(source).read_bytes()).hexdigest() == digest, target
+
+
+def test_registry_helpers_are_public_but_outside_the_controller_payload():
+    addon = json.loads(Path("controller-addon.json").read_text())
+    public = set(Path("PUBLIC_FILES.txt").read_text().splitlines())
+    for path in ("env.example", "ci/publish-ghcr.sh"):
+        assert path in public and Path(path).is_file()
+        assert path not in addon["exports"]
+        assert not any(
+            path == entry or (entry.endswith("/") and path.startswith(entry))
+            for entry in addon["payload"]
+        )
+    assert not {".env.example", ".github/scripts/publish-ghcr.sh"} & public

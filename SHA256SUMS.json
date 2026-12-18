@@ -4,10 +4,6 @@
       "mode": "0644",
       "sha256": "5929262cea2276c18d02b38a4db271f93dc771563e8bc526b7624cc161e0bc6b"
     },
-    ".env.example": {
-      "mode": "0644",
-      "sha256": "0c01e836215b7067b3d6f0087e46c199d92a7a3bb0fbd6ebeaa9d685b7a656f4"
-    },
     ".githooks/pre-commit": {
       "mode": "0755",
       "sha256": "c64bf61e15b98c8be3bf45a5181de33ee93a187261cc3fe0660be3fea065166d"
@@ -28,13 +24,9 @@
       "mode": "0644",
       "sha256": "ba3db4c171f8d66619e6d753c792eabb03a305291fb2df8b9676d889fa578ace"
     },
-    ".github/scripts/publish-ghcr.sh": {
-      "mode": "0644",
-      "sha256": "66a2084a83ff8191838a071fee1f47846474e1cf97e303de152cc67ee460dc45"
-    },
     ".github/workflows/ci.yml": {
       "mode": "0644",
-      "sha256": "0fac422f78f48cee6f94ac43ac0b38c2f9947bce7135eda23d91cff57c83fbef"
+      "sha256": "fabe3b9cf351c05920be8ed51f44bb618291cb13c2794f06f881040fe8ef9cf4"
     },
     ".gitignore": {
       "mode": "0644",
@@ -50,7 +42,7 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "d40cdd9fc0baa80b22a044173adfb0a0e82778c26aeb90d22abed73cb1951928"
+      "sha256": "b603e28a8aa2af66df978606d7c08c2e694ea0ffb7323b5195874b4f97542b3f"
     },
     "Dockerfile": {
       "mode": "0644",
@@ -62,11 +54,11 @@
     },
     "INSTALL.de.md": {
       "mode": "0644",
-      "sha256": "f96724fefa06b0c3ceb4dc83b2f3d8be2bfce70c04b67becae7513bbe670a10d"
+      "sha256": "68f4efec84b801b24dc5679db9870d080226dcbd313666c7348a37ddb3454f0b"
     },
     "INSTALL.md": {
       "mode": "0644",
-      "sha256": "1b49ffa2d0556d2e5a5fe6c124432fbfeb23319a305e13ee08f9455f438e6133"
+      "sha256": "f0e0363f2d0ff3d8b3f5d19330c4cea2d2081dac672362d1985dcb09a6237ed5"
     },
     "LICENSE": {
       "mode": "0644",
@@ -74,15 +66,15 @@
     },
     "PUBLIC_FILES.txt": {
       "mode": "0644",
-      "sha256": "74d1dec1bb1def620102769ca16de615876aeb1406253f79179a967f033da96c"
+      "sha256": "b91cda635f5a7068d5c2e96f3bf3da1484b1f71c976836a839c78ce083f80bf1"
     },
     "README.de.md": {
       "mode": "0644",
-      "sha256": "6af555f7c45290a65df31ace1bdf033131079f3d946a8644244aea81c423ac18"
+      "sha256": "32de81f88201e9678598e12bde360549a910aeaf8aa2640511571cbfe18355b8"
     },
     "README.md": {
       "mode": "0644",
-      "sha256": "b3e0d0d1cda05d1ace60c3efd40d1da1048b76724632981cc65357148acb734b"
+      "sha256": "369798c391bcb3ef1397d9d13209e86fb417d61ef3bccd2e5f20c18d7aff1acc"
     },
     "SECURITY.md": {
       "mode": "0644",
@@ -90,7 +82,7 @@
     },
     "VERSION.txt": {
       "mode": "0644",
-      "sha256": "5b57e3b8c153d1d33b0c0f1ee29d3de1bf93232ed95aa78b80fe885e99faa915"
+      "sha256": "283571d2642fc7b3befd294f45d53b896a1d54d34c86235b13151192b380606a"
     },
     "ansible/clients.yml": {
       "mode": "0644",
@@ -224,6 +216,10 @@
       "mode": "0644",
       "sha256": "8ce58b8ed9fada12d9424aff2a580a925bdbe17a8675db4c1970dc4a4815b509"
     },
+    "ci/publish-ghcr.sh": {
+      "mode": "0644",
+      "sha256": "66a2084a83ff8191838a071fee1f47846474e1cf97e303de152cc67ee460dc45"
+    },
     "compose.hostdata.yml": {
       "mode": "0644",
       "sha256": "890b4e1fe4d701689d0431b10c39d05d84081a060b1df251841af7bac232c122"
@@ -283,6 +279,10 @@
     "docker/supervisord.conf": {
       "mode": "0644",
       "sha256": "1887796f722c818de19728ef3b4b98bc8d3b8856e649fdd17c25632b34d7b593"
+    },
+    "env.example": {
+      "mode": "0644",
+      "sha256": "0c01e836215b7067b3d6f0087e46c199d92a7a3bb0fbd6ebeaa9d685b7a656f4"
     },
     "examples/environment.example": {
       "mode": "0644",
@@ -370,7 +370,7 @@
     },
     "tests/test_controller_addon.py": {
       "mode": "0644",
-      "sha256": "370906c4356325cadf2f5c816a22b47d2cd026b76632033046f01e27088d501d"
+      "sha256": "862fd7c622e529e325e2f2a75ec3b8aa00d5ec02a6e9642a9723a512f1de9011"
     },
     "tests/test_language_contract.py": {
       "mode": "0644",
@@ -382,7 +382,7 @@
     },
     "tests/test_packaging.py": {
       "mode": "0644",
-      "sha256": "d6b99778118db480b956b3efc341c8b63b07c534cdab4d6a3fe98f46693fc837"
+      "sha256": "04050fe0b89d087adfa598a99ad82fb6823e6e222f92680d145375fffdd3e8c8"
     },
     "tests/test_provisioning.py": {
       "mode": "0644",

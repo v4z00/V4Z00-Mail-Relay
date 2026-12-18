@@ -1,5 +1,17 @@
 # Changelog / Änderungsverlauf
 
+## 0.2.8 — 2026-12-18
+
+The controller can verify the add-on through its regular Stable update.
+The public environment template is now `env.example` and the CI publisher
+is `ci/publish-ghcr.sh`. Both are repository-only. Existing `.env` files and
+relay deployments need no changes.
+
+Der Controller kann das Add-on über sein reguläres Stable-Update prüfen.
+Die öffentliche Umgebungsvorlage heißt jetzt `env.example`, das CI-Skript
+liegt unter `ci/publish-ghcr.sh`. Beide bleiben im Repository. Bestehende
+`.env`-Dateien und Relay-Installationen brauchen keine Anpassung.
+
 ## 0.2.7 — 2026-12-18
 
 The stable add-on includes revision-based activation and rollback, stricter

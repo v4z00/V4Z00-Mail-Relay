@@ -1,11 +1,9 @@
 .ansible-lint
-.env.example
 .githooks/pre-commit
 .githooks/pre-push
 .githooks/staging_manifest.py
 .github/CODEOWNERS
 .github/dependabot.yml
-.github/scripts/publish-ghcr.sh
 .github/workflows/ci.yml
 .gitignore
 ARCHITECTURE.de.md
@@ -54,6 +52,7 @@ app/static/setup.js
 app/static/style.css
 app/store.py
 app/validate_operator.py
+ci/publish-ghcr.sh
 compose.hostdata.yml
 compose.macvlan.yml
 compose.yml
@@ -69,6 +68,7 @@ docker/main.cf
 docker/master.cf
 docker/relay-entrypoint.sh
 docker/supervisord.conf
+env.example
 examples/environment.example
 examples/keepalived.conf
 examples/mailrelay.yml

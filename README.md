@@ -4,14 +4,11 @@
 
 [![CI (staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml/badge.svg?branch=staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml?query=branch%3Astaging)
 
-`v0.2.7` is a stable add-on release. Upstream `550` responses for empty SMTP
-envelope senders remain under investigation.
-
-Version 0.2.7 includes registry Compose, revision activation
-and rollback. The tested registry image set below is pinned to the original
-staging commit. The controller catalog uses a German metadata default and
-keeps its English translation. Upstream delivery of reports with an empty
-SMTP sender remains unverified.
+`v0.2.8` restores compatibility with the controller's Stable add-on verifier.
+It retains registry Compose, revision activation and rollback. The tested
+staging image set below remains pinned to its original commit. The controller
+catalog defaults to German and retains its English translation. Upstream `550`
+responses for empty SMTP envelope senders remain under investigation.
 
 ## Contents
 
@@ -138,15 +135,17 @@ credentials or message data. See [INSTALL.md](INSTALL.md).
 
 ### Separate staging registry preview
 
-For the registry path, use the Compose files from the same commit as the
-tested images. Use Linux (x86-64), Docker Engine 28 or later, and Compose 2.24.4 or later.
+For the registry path, use Linux (x86-64), Docker Engine 28 or later, and
+Compose 2.24.4 or later.
 The [GHCR package](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)
 also hosts the staging preview. All four images for tested staging pin `sha-3978c9340ab0`
-were pulled anonymously; recheck all four digests before use. Copy [docker-compose.yml](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/docker-compose.yml)
-and [.env.example](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/.env.example) into a new dedicated directory. From the pinned checkout:
+were pulled anonymously; recheck all four digests before use. Copy
+[docker-compose.yml](https://github.com/v4z00/V4Z00-Mail-Relay/blob/v0.2.8/docker-compose.yml)
+and [env.example](https://github.com/v4z00/V4Z00-Mail-Relay/blob/v0.2.8/env.example)
+from `v0.2.8` into a new dedicated directory. They match the tested staging files.
 
 ```sh
-cp .env.example .env
+cp env.example .env
 # Set MAIL_RELAY_IMAGE_TAG=sha-3978c9340ab0 in .env after digest verification.
 docker compose -f docker-compose.yml --profile web pull
 ```

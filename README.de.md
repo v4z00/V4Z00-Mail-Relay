@@ -4,15 +4,12 @@
 
 [![CI (staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml/badge.svg?branch=staging)](https://github.com/v4z00/V4Z00-Mail-Relay/actions/workflows/ci.yml?query=branch%3Astaging)
 
-`v0.2.7` ist ein Stable-Release des Add-ons. Die Provider-Antwort `550`
+`v0.2.8` stellt die Kompatibilität mit der Stable-Add-on-Prüfung des Controllers
+wieder her. Registry-Compose, Revisionsaktivierung und Rückweg bleiben erhalten.
+Der unten beschriebene getestete Image-Satz bleibt an den ursprünglichen
+Staging-Commit gebunden. Der Controller-Katalog verwendet den deutschen
+Standardtitel und behält die englische Übersetzung. Die Provider-Antwort `550`
 bei leerem SMTP-Umschlagabsender wird weiter untersucht.
-
-Version 0.2.7 enthält Registry-Compose,
-Revisionsaktivierung und Rückweg. Der unten beschriebene getestete Image-Satz
-bleibt an den ursprünglichen Staging-Commit gebunden. Der Controller-Katalog
-verwendet den deutschen Standardtitel und behält die englische Übersetzung.
-Die Zustellung von Rückläufern mit leerem SMTP-Absender beim Provider bleibt
-unbestätigt.
 
 ## Inhaltsverzeichnis
 
@@ -144,17 +141,17 @@ von Zugangsdaten oder Nachrichten prüfen. Siehe [INSTALL.de.md](INSTALL.de.md).
 
 ### Getrennte Staging-Registry-Vorschau
 
-Für die Registry-Installation die Compose-Dateien zum Commit der getesteten
-Images verwenden.
 Linux (x86-64), Docker Engine ab Version 28 und Compose ab 2.24.4 verwenden.
 Das [GHCR-Paket](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)
 enthält auch die Staging-Vorschau. Alle vier Images des getesteten Staging-Pins
 `sha-3978c9340ab0` wurden anonym geladen; vor erneuter Nutzung alle vier Digests prüfen.
-[docker-compose.yml](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/docker-compose.yml) und [.env.example](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/.env.example) in ein
-neues Stack-Verzeichnis kopieren. Aus einem Checkout:
+[docker-compose.yml](https://github.com/v4z00/V4Z00-Mail-Relay/blob/v0.2.8/docker-compose.yml)
+und [env.example](https://github.com/v4z00/V4Z00-Mail-Relay/blob/v0.2.8/env.example)
+aus `v0.2.8` in ein neues Stack-Verzeichnis kopieren. Sie entsprechen den
+getesteten Staging-Dateien.
 
 ```sh
-cp .env.example .env
+cp env.example .env
 # Nach Digestprüfung in .env MAIL_RELAY_IMAGE_TAG=sha-3978c9340ab0 setzen.
 docker compose -f docker-compose.yml --profile web pull
 ```
