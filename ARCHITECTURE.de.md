@@ -206,9 +206,6 @@ Ein Wechsel der Hoheit benötigt Export, Abgleich und Sicherung. Getrennte Datei
 für Kontoprofile sind möglich; die gesamte Revision wird zusammen validiert und
 atomisch aktiviert.
 
-**Staging-Abgrenzung:** Der folgende Mechanismus mit unveränderlichen Policy-Revisionen
-und Hold beschreibt den Kandidaten `3978c9340ab04614d2d62551ea9575e44472f296`,
-nicht den Main-Stand `d820fecb9f7941f6ae38165868e4c7d9dffb269f`.
 Im Ansible-Modus gehört die Kontorichtlinie zur selben
 unveränderlichen Revision. Broker und Versand lösen `policy/current` je Vorgang einmal
 auf und lesen beide Dateien daraus. Der Eingang erhält weiterhin nur die vom Broker

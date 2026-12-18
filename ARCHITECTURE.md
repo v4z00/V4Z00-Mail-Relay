@@ -192,9 +192,6 @@ revision. The web server is optional. Changing ownership requires export,
 comparison and backup. Separate account-profile files are possible; the
 entire revision is validated together and activated atomically.
 
-**Staging distinction:** the following immutable policy-revision and hold
-mechanism describes candidate `3978c9340ab04614d2d62551ea9575e44472f296`;
-do not assume it exists in main `d820fecb9f7941f6ae38165868e4c7d9dffb269f`.
 In Ansible mode account policy belongs to the same immutable revision. Broker
 and egress resolve `policy/current` once per operation and read both files from
 it. Ingress receives only the configuration published by the broker, without

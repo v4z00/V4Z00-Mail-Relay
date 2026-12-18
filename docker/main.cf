@@ -10,14 +10,19 @@ smtpd_relay_restrictions = permit_mynetworks, reject
 smtpd_recipient_restrictions = permit_mynetworks, reject
 smtpd_sasl_auth_enable = no
 smtpd_tls_security_level = none
+# Ingress submits via loopback SMTP and applies the verified host's sender rule.
+# Do not allow sendmail/postdrop to bypass ingress through the local maildrop.
+authorized_submit_users =
 relayhost = [127.0.0.1]:2526
 smtp_tls_security_level = none
 smtp_sasl_auth_enable = no
 smtp_host_lookup = native
+smtpd_recipient_limit = 1000
 smtp_destination_recipient_limit = 1
 smtp_connection_cache_on_demand = no
 smtp_connect_timeout = 10s
 smtp_data_done_timeout = 180s
+# Includes envelope and added headers. Keep above MAX_HANDOFF in app/smtp.py.
 message_size_limit = 11534336
 mailbox_size_limit = 0
 local_transport = error:Local delivery disabled

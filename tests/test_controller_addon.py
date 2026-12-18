@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -38,14 +39,32 @@ def test_controller_addon_has_dedicated_paths_and_no_automatic_deployment(tmp_pa
     assert not list(tmp_path.iterdir())
 
 
-def test_bilingual_addon_help_hashes_match_source():
-    import hashlib
-
-    text = Path("integration/mail-relay.md").read_text()
-    meta = json.loads(text.split("```json\n")[1].split("```")[0])
-    assert set(meta["i18n"]) == {"en", "de"}
-    for name, digest in meta["source_hashes"].items():
-        source = name.replace("playbooks/services/mailrelay/", "").replace(
-            "bin/control.d/", "integration/"
-        )
-        assert hashlib.sha256(Path(source).read_bytes()).hexdigest() == digest
+def test_bilingual_addon_help_preserves_main_title_and_source_bindings():
+    addon = json.loads(Path("controller-addon.json").read_text())
+    exports = {target: source for source, target in addon["exports"].items()}
+    page = "descriptions/commands/mail-relay.md"
+    text = Path(exports[page]).read_text()
+    help_meta = json.loads(text.split("```json\n")[1].split("```")[0])
+    assert set(help_meta["i18n"]) == {"en", "de"}
+    for translation in help_meta["i18n"].values():
+        assert translation["title"].strip() and translation["description"].strip()
+    assert help_meta["title"] == "Inspect the V4Z00 Mail Relay development add-on"
+    assert help_meta["title"] == help_meta["i18n"]["en"]["title"]
+    assert help_meta["ref"] == Path(page).stem
+    registry_path = "bin/control.d/mail-relay.json"
+    (command,) = json.loads(Path(exports[registry_path]).read_text())["commands"]
+    assert command["name"] == help_meta["ref"]
+    assert sorted(help_meta["sources"]) == sorted(
+        [registry_path, command["handler"], *command["requires"]]
+    )
+    assert help_meta["source_hashes"].keys() == set(help_meta["sources"])
+    for target, digest in help_meta["source_hashes"].items():
+        if target in exports:
+            source = exports[target]
+        else:
+            source = str(Path(target).relative_to(addon["mount_prefix"]))
+            assert source in addon["payload"] or any(
+                item.endswith("/") and source.startswith(item)
+                for item in addon["payload"]
+            )
+        assert hashlib.sha256(Path(source).read_bytes()).hexdigest() == digest, target

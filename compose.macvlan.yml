@@ -19,7 +19,7 @@ services:
         condition: service_healthy
     network_mode: service:relay
     cap_add: [NET_ADMIN, NET_RAW]
-    security_opt: [no-new-privileges:true]
+    security_opt: ["no-new-privileges:true"]
     volumes:
       - ./keepalived.conf:/etc/keepalived/keepalived.conf:ro
     logging:

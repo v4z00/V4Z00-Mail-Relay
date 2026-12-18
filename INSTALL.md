@@ -4,10 +4,9 @@
 
 [Back to README](README.md)
 
-**WIP:** main (0.2.6) is based on `d820fecb9f7941f6ae38165868e4c7d9dffb269f`.
-The registry procedure describes the separate tested staging preview
-`3978c9340ab04614d2d62551ea9575e44472f296`; check it out separately before
-using its Compose files. Neither version is approved for production.
+**WIP:** The 0.2.7 source is a development preview. The registry procedure uses
+the image set and matching Compose files from the tested staging commit
+`3978c9340ab04614d2d62551ea9575e44472f296`.
 
 ## Contents
 
@@ -56,7 +55,7 @@ and the proxy does not replace the admin token. See the [README](README.md).
 
 ## Staging registry preview
 
-The remaining registry procedures use the separate staging checkout, not main.
+Use the pinned files below with the tested registry image set.
 
 ## Copy Compose and `.env`
 
@@ -78,9 +77,9 @@ selects the whole set: the worker tag has no prefix; the companion image tags
 use `queue-`, `web-` or `keepalived-` before the same value. The CI publish
 summary lists the tested SHA tags and their digests.
 
-`sha-3978c9340ab0` is a tested staging candidate, not a claim that it has
-been published to `main` or approved for production. Verify availability and
-the four matching image digests independently before use.
+`sha-3978c9340ab0` identifies the tested staging image set. A push to `main`
+checks source without publishing a new image set. Verify availability and the
+four matching image digests independently before use.
 
 ### Non-secret staging settings
 

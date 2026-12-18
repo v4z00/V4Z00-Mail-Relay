@@ -5,7 +5,7 @@ x-worker: &worker
   restart: unless-stopped
   read_only: true
   cap_drop: [ALL]
-  security_opt: [no-new-privileges:true]
+  security_opt: ["no-new-privileges:true"]
   ulimits: {core: 0}
   tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
   logging:
@@ -62,7 +62,7 @@ services:
     restart: unless-stopped
     network_mode: service:relay
     depends_on: [relay]
-    security_opt: [no-new-privileges:true]
+    security_opt: ["no-new-privileges:true"]
     volumes: [queue:/var/spool/postfix]
     ulimits: {core: 0}
     healthcheck:

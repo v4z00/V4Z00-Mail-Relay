@@ -3,8 +3,10 @@ name: CI
 on:
   push:
     branches: [staging, main]
+    tags: ['v*']
   pull_request:
     branches: [staging, main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,9 +24,9 @@ jobs:
           - name: Ubuntu
             container: ''
           - name: Debian 12
-            container: debian:12
+            container: public.ecr.aws/docker/library/debian@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
           - name: Debian 13
-            container: debian:13
+            container: public.ecr.aws/docker/library/debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
     defaults:
       run:
         shell: bash
@@ -53,10 +55,13 @@ jobs:
           echo "$RUNNER_TEMP/ci-venv/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/ci-venv/bin/python" -m pip install \
             ansible-core==2.19.15 ansible-lint==25.9.2 ruff==0.17.6 \
-            shellcheck-py==0.11.0.1 -r requirements-dev.txt
+            shellcheck-py==0.11.0.1 actionlint-py==1.7.12.25 -r requirements-dev.txt
 
       - name: Verify SHA-256 manifest
         run: python3 .githooks/staging_manifest.py verify HEAD
+
+      - name: Workflow syntax and expressions
+        run: actionlint
 
       - name: ShellCheck
         run: |
@@ -96,10 +101,120 @@ jobs:
   docker:
     name: Docker images
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - run: docker build --file Dockerfile --tag mailrelay:ci .
-      - run: docker build --file docker/keepalived.Dockerfile --tag mailrelay-keepalived:ci .
+
+      - name: Validate Compose combinations with the minimum supported version
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/docker-compose" \
+            https://github.com/docker/compose/releases/download/v2.24.4/docker-compose-linux-x86_64
+          echo "b506272a7f34ea056e36ba23e83593c491fd8419b0ed30ecacc42fe2eee8c964  $RUNNER_TEMP/docker-compose" |
+            sha256sum --check
+          chmod 0755 "$RUNNER_TEMP/docker-compose"
+          python3 tests/compose_matrix.py "$RUNNER_TEMP/docker-compose"
+          python3 tests/compose_matrix.py docker compose
+
+      - name: Prepare a clean source copy for the build and stack test
+        run: |
+          source_dir="$(mktemp -d "$RUNNER_TEMP/mailrelay-build.XXXXXXXX")"
+          git archive HEAD | tar -xf - -C "$source_dir"
+          printf 'CI_BUILD_SOURCE=%s\n' "$source_dir" >> "$GITHUB_ENV"
+
+      - name: Build images
+        run: |
+          cd "$CI_BUILD_SOURCE"
+          labels=(
+            --label org.opencontainers.image.source=https://github.com/v4z00/V4Z00-Mail-Relay
+            --label 'org.opencontainers.image.description=WORK IN PROGRESS (WIP) — V4Z00 Mail Relay development preview'
+            --label "org.opencontainers.image.revision=$GITHUB_SHA"
+            --label "org.opencontainers.image.version=$(<VERSION.txt)"
+          )
+          for target in worker web queue; do
+            docker build "${labels[@]}" --file Dockerfile --target "$target" --tag "mailrelay-$target:ci" .
+          done
+          docker build "${labels[@]}" --file docker/keepalived.Dockerfile --tag mailrelay-keepalived:ci .
+
+      - name: Smoke-test web and Keepalived images
+        run: |
+          docker run --detach --name ci-web --network none --env MAILRELAY_DATA=/tmp/mailrelay-data mailrelay-web:ci
+          timeout 45 bash -c 'until docker exec ci-web python -c "import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/health\", timeout=2).close()"; do sleep 1; done'
+          docker rm --force ci-web
+          docker run --rm --network none mailrelay-keepalived:ci keepalived --version
+          docker run --rm --network none mailrelay-keepalived:ci test -x /usr/local/bin/check-relay
+
+      - name: Pass size limit messages through real Postfix
+        run: |
+          docker run --detach --name ci-queue mailrelay-queue:ci
+          timeout 60 bash -c 'until docker exec ci-queue postfix status; do sleep 1; done'
+          if result=$(printf 'Subject: local submission probe\n\nbody\n' |
+            docker exec --interactive --user nobody ci-queue /usr/sbin/sendmail sink@example.org 2>&1); then
+            echo "Postfix accepted a local sendmail submission"
+            exit 1
+          fi
+          grep -F 'not allowed to submit mail' <<< "$result"
+          docker run --rm --network container:ci-queue --env PYTHONPATH=/app \
+            --volume "$PWD/tests/queue_boundary.py:/check/queue_boundary.py:ro" \
+            mailrelay-worker:ci python /check/queue_boundary.py
+          docker rm --force ci-queue
+
+      - name: Activate, reject and roll back on a disposable stack
+        run: |
+          python3 -m venv "$RUNNER_TEMP/stack-venv"
+          "$RUNNER_TEMP/stack-venv/bin/python" -m pip install ansible-core==2.19.15
+          sudo env "PATH=$RUNNER_TEMP/stack-venv/bin:$PATH" CI=true python3 "$CI_BUILD_SOURCE/tests/stack_activation.py"
+
+      - name: Save the smoke-tested images
+        if: &publishable >-
+          github.event_name != 'pull_request' &&
+          (github.ref == 'refs/heads/staging' || startsWith(github.ref, 'refs/tags/v'))
+        run: |
+          docker save mailrelay-worker:ci mailrelay-web:ci mailrelay-queue:ci mailrelay-keepalived:ci |
+            gzip -1 > "$RUNNER_TEMP/mailrelay-images.tar.gz"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: *publishable
+        with:
+          name: mailrelay-images
+          path: ${{ runner.temp }}/mailrelay-images.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+
+  ghcr:
+    name: Publish to GHCR
+    if: *publishable
+    needs: [checks, docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: relay-ghcr-publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mailrelay-images
+          path: ${{ runner.temp }}
+
+      - name: Load the tested images
+        run: docker load --input "$RUNNER_TEMP/mailrelay-images.tar.gz"
+
+      - name: Publish the tested images
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish-ghcr.sh

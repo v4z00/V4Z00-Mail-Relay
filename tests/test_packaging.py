@@ -102,3 +102,61 @@ def test_compose_mappings_have_no_duplicate_keys():
 
     for filename in ("compose.yml", "compose.hostdata.yml", "compose.macvlan.yml"):
         validate(yaml.compose(Path(filename).read_text()))
+
+
+def test_security_options_are_quoted_whole_strings():
+    for filename in ("compose.yml", "compose.macvlan.yml"):
+        text = Path(filename).read_text()
+        assert text.count("security_opt:") == text.count(
+            'security_opt: ["no-new-privileges:true"]'
+        )
+
+
+def test_workflow_expressions_are_not_escaped():
+    text = Path(".github/workflows/ci.yml").read_text()
+    assert "\\$" not in text
+    job = yaml.safe_load(text)["jobs"]["checks"]
+    assert job["name"] == "${{ matrix.name }}"
+    assert job["container"] == "${{ matrix.container }}"
+    assert [entry["container"] for entry in job["strategy"]["matrix"]["include"]] == [
+        "",
+        "public.ecr.aws/docker/library/debian@sha256:"
+        "1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75",
+        "public.ecr.aws/docker/library/debian@sha256:"
+        "3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2",
+    ]
+
+
+def test_ci_and_local_builds_use_the_same_verified_mirror_pins():
+    python_base = (
+        "mirror.gcr.io/library/python@sha256:"
+        "f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3"
+    )
+    debian_base = (
+        "mirror.gcr.io/library/debian@sha256:"
+        "e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
+    )
+    stages = {"base", "queue", "web", "worker"}
+    dockerfiles = (Path("Dockerfile"), Path("docker/keepalived.Dockerfile"))
+    assert [
+        [
+            line.split()[1]
+            for line in path.read_text().splitlines()
+            if line.startswith("FROM ") and line.split()[1] not in stages
+        ]
+        for path in dockerfiles
+    ] == [[python_base, debian_base], [debian_base]]
+
+
+def test_postfix_limit_leaves_room_for_headers_and_queue_records():
+    from app.smtp import MAX_EGRESS, MAX_HANDOFF, MAX_MESSAGE
+
+    line = next(
+        line
+        for line in Path("docker/main.cf").read_text().splitlines()
+        if line.startswith("message_size_limit")
+    )
+    postfix = int(line.split("=")[1])
+    assert MAX_MESSAGE < MAX_HANDOFF <= postfix - 512 * 1024
+    # Every line can consist of one stuffed dot: three bytes become four.
+    assert MAX_EGRESS >= postfix * 4 // 3

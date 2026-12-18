@@ -4,10 +4,9 @@
 
 [Zurück zur README](README.de.md)
 
-> **WIP:** main (0.2.6) basiert auf `d820fecb9f7941f6ae38165868e4c7d9dffb269f`.
-> Die Registry-Anleitung beschreibt die getrennte getestete Staging-Vorschau
-> `3978c9340ab04614d2d62551ea9575e44472f296`; für deren Compose-Dateien den
-> Stand separat auschecken. Für keinen der Stände besteht eine Produktivfreigabe.
+> **WIP:** Der 0.2.7-Quellstand ist eine Entwicklungsvorschau.
+> Die Registry-Anleitung verwendet die getesteten Images und passenden
+> Compose-Dateien vom Staging-Commit `3978c9340ab04614d2d62551ea9575e44472f296`.
 
 ## Inhaltsverzeichnis
 
@@ -52,10 +51,11 @@ Linux x86-64, Docker Engine 28+ und Compose 2.24.4+ verwenden. Das
 [GHCR-Paket](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)
 ist eine WIP-Vorschau. Alle vier Images des getesteten Staging-Satzes
 `sha-3978c9340ab0` wurden erfolgreich anonym geladen; die vier Digests vor
-erneuter Nutzung überprüfen. Keine Veröffentlichung nach `main` und keine Produktivabnahme
-wird behauptet. Sicherheitsregeln vor Freigabe eines Listeners prüfen.
+erneuter Nutzung überprüfen. Ein Push nach `main` prüft den Quellstand, ohne
+einen neuen Image-Satz zu veröffentlichen. Sicherheitsregeln vor Freigabe
+eines Listeners prüfen.
 
-Die folgenden Staging-Dateien stammen **nicht** aus dem Main-Baum:
+Zum Image-Satz gehören diese gepinnten Dateien:
 [docker-compose.yml](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/docker-compose.yml)
 und [.env.example](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/.env.example).
 Sie lassen sich in ein neues dediziertes Verzeichnis kopieren oder unter dem
@@ -220,7 +220,7 @@ berechtigen keine Absenderumschreibung.
 
 Neue Nachrichten über den dokumentierten STARTTLS-Eingang einliefern; erst nach
 Zuordnung des SMTP-Peers zu einem aktivierten Host wendet dieser eine explizite
-Absenderregel an. Der Staging-Stand verweigert lokale Einlieferung über
+Absenderregel an. Der 0.2.7-Stand verweigert lokale Einlieferung über
 `sendmail`/`postdrop`; über den Ursprung bereits angenommener Queue-Einträge
 sagt dies nichts aus. Lässt sich Ursprung oder freigegebener Absender nicht
 verifizieren, den Eintrag im bestehenden Queue-Lebenszyklus belassen.

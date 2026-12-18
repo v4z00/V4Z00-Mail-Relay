@@ -6,10 +6,10 @@
 
 > **WORK IN PROGRESS (WIP)** — Entwicklungsvorschau; keine Produktivfreigabe.
 
-`main` (0.2.6) basiert auf `d820fecb9f7941f6ae38165868e4c7d9dffb269f`.
-Registry-Compose, Revisionsaktivierung und Rückweg unten gehören zur getrennten,
-getesteten Staging-Vorschau `3978c9340ab04614d2d62551ea9575e44472f296`,
-nicht zu main (0.2.6). Für keinen der Stände besteht eine Produktivfreigabe.
+`main` enthält den Quellstand der Vorschau 0.2.7 mit Registry-Compose,
+Revisionsaktivierung und Rückweg. Der unten beschriebene getestete Image-Satz
+bleibt an den ursprünglichen Staging-Commit gebunden. Der Controller-Katalogtitel
+und die Behandlung leerer Absender beim Provider bleiben Freigabegates.
 
 ## Inhaltsverzeichnis
 
@@ -141,8 +141,8 @@ von Zugangsdaten oder Nachrichten prüfen. Siehe [INSTALL.de.md](INSTALL.de.md).
 
 ### Getrennte Staging-Registry-Vorschau
 
-Der folgende Ablauf ist eine **Staging-Vorschau**, nicht der Main-Installationsweg.
-Zuvor `3978c9340ab04614d2d62551ea9575e44472f296` separat auschecken.
+Für die Registry-Installation die Compose-Dateien zum Commit der getesteten
+Images verwenden.
 Linux (x86-64), Docker Engine ab Version 28 und Compose ab 2.24.4 verwenden.
 Das [GHCR-Paket](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)
 ist eine **WIP**-Vorschau. Alle vier Images des getesteten Staging-Pins
@@ -226,9 +226,6 @@ stellt keine bestehenden Clients um. Der Client-Rollout bleibt bis zur Abnahme g
 
 ### Aktivierung und Rückweg
 
-Dieser Abschnitt beschreibt den Staging-Kandidaten
-`3978c9340ab04614d2d62551ea9575e44472f296`, nicht main (0.2.6).
-
 Im Ansible-Modus bilden Mailkonfiguration und Kontorichtlinie eine gemeinsame,
 unveränderliche Revision unter `policy/revisions/`. Die Rolle prüft genau dieses Paar
 im neuen Image ohne Netz und Zugangsdaten. Danach hält sie SMTP an, wechselt die
@@ -255,9 +252,6 @@ in der UI oder in den Dateien; geänderte `mailrelay_server_accounts` wirken dor
 
 ### Rückläufer mit leerem SMTP-Absender
 
-Das folgende Rückläuferverhalten beschreibt denselben Staging-Kandidaten und
-ist nicht ohne Weiteres auf main (0.2.6) übertragbar.
-
 Der Eingang verlangt weiterhin eine zugelassene Quelle und TLS. Er erhält
 `MAIL FROM:<>` und setzt die zur Quelle gehörende Route, nachdem er vom Client
 gelieferte Routenheader entfernt hat. Postfix kann auch einen Rückläufer ohne
@@ -276,8 +270,6 @@ Routenheader gelten weiterhin das Standardprofil und die bisherigen Prüfungen.
 Bestehende Queue- und Providerregeln gelten weiterhin.
 
 ### Nachrichtengröße
-
-Das folgende Größengrenzenverhalten beschreibt den Staging-Kandidaten.
 
 Clients dürfen bis zu 10 MiB senden, wie per `SIZE` angekündigt. Nach dem Header-Umbau
 nimmt das Relay bis zu 10,25 MiB für die lokale Queue an, deren eigene Grenze bei 11 MiB
@@ -349,8 +341,8 @@ PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -q
 node --test tests/i18n.test.cjs
 ```
 
-Im separaten Staging-Checkout lassen sich Compose-Kombinationen ohne Containerstart
-prüfen (`python3 tests/compose_matrix.py docker compose`). Die CI des Kandidaten führt außerdem Rolle,
+Compose-Kombinationen lassen sich ohne Containerstart
+prüfen (`python3 tests/compose_matrix.py docker compose`). Die CI führt außerdem Rolle,
 Rückweg und Nachrichten an der Größengrenze mit echten Containern auf einem
 Wegwerf-Runner aus.
 

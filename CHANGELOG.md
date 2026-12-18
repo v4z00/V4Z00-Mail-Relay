@@ -1,5 +1,126 @@
 # Changelog / Änderungsverlauf
 
+## 0.2.7 WIP — 2026-12-18
+
+The preview source is integrated into `main` with the reviewed bilingual
+documentation and protected English controller catalog title. The controller
+validator expects a German default title; upstream `550` responses for null
+senders also remain unresolved. Main CI builds and tests the source without
+publishing registry images. No deployment steps are required for this merge.
+
+Der Vorschau-Quellstand ist in `main` integriert. Die geprüfte zweisprachige
+Dokumentation und der geschützte englische Controller-Katalogtitel bleiben
+erhalten. Der Controller-Validator erwartet einen deutschen Standardtitel;
+die Provider-Antwort `550` bei leeren Absendern bleibt ebenfalls ungeklärt.
+Main-CI baut und prüft den Stand ohne Registry-Veröffentlichung.
+Der Merge erfordert keine Deployment-Schritte.
+
+## Unreleased / Staging – 2026-12-17
+
+- Activation refuses an untracked `policy/current` or an inconsistent confirmed
+  revision before changing the stack. The role checks this before preparing
+  deployment files; the activation lock protects a second check. Restore a
+  verified matching journal and policy through an approved recovery before
+  retrying. Legacy stacks without `policy/current` still use normal adoption.
+- Die Rolle stoppt bei einem nicht erfassten `policy/current` oder einer
+  inkonsistenten bestätigten Revision vor Änderungen am Stack. Die Aktivierung
+  wiederholt die Prüfung unter dem Lock. Vor erneutem Apply einen geprüften,
+  passenden Journal- und Regelstand über einen freigegebenen Rückweg herstellen.
+  Legacy ohne `policy/current` bleibt regulär übernehmbar.
+
+## Unreleased / Staging – 2026-12-16
+
+- Egress reports fixed deferral categories, including sender denied after
+  missing-route default selection, without logging addresses, payloads or
+  credentials. The original SMTP sender policy and retry response are kept.
+  Postfix rejects new local `sendmail`/`postdrop` submissions; submit over
+  the authorized Ingress instead. Existing queued mail needs a separate
+  operator decision if its origin cannot be verified.
+- The WIP GHCR pipeline smoke-tests and publishes worker, queue, web and
+  Keepalived with commit pins. See [INSTALL.md](INSTALL.md) for registry
+  Compose, tag pinning, rollback and the optional local build. Dockerfiles
+  use the verified CI mirror digests; Ansible retains its existing activation
+  path and queue volume.
+
+- Egress meldet feste Kategorien, auch für abgewiesene Absender bei fehlender
+  Route und Verwendung des Standardprofils. Absenderregeln und SMTP-Retry
+  bleiben gleich; Adressen, Inhalte und Zugangsdaten fehlen in den Logs.
+  Postfix sperrt neue lokale `sendmail`/`postdrop`-Einlieferungen. Vorhandene
+  Nachrichten ohne belegte Herkunft erfordern eine separate Betreiberentscheidung.
+- GHCR-WIP-Pipeline für alle vier Images nach Smoke-Tests; geprüfte
+  Spiegel-Digests gelten auch für lokale Builds. [INSTALL.md](INSTALL.md)
+  beschreibt Compose, Pin, Rückweg und lokalen Build. Ansible-Aktivierung und
+  Queue-Volume bleiben erhalten.
+
+## s0.2.7 – 2026-12-16
+
+Ansible deployments now validate and activate mail configuration and account policy
+as one revision. SMTP pauses with a temporary `451` until all services confirm it; a
+failed or interrupted run returns to the last confirmed release and keeps the queue.
+Messages that grow beyond the queue limit, or exceed the size announced by the
+provider, are rejected permanently instead of being retried. The pilot checks its
+once marker in the pilot directory and restarts egress only after stopping it itself.
+
+Update: Deploy through the Ansible role. In Ansible mode the new images do not start
+with the previous file layout alone; the role adopts it as the first rollback release.
+Plan for recreated containers. Standalone runs no longer overwrite the account policy
+with `mailrelay_server_accounts`.
+
+Ansible-Deployments prüfen und aktivieren Mailkonfiguration und Kontorichtlinie jetzt
+als gemeinsame Revision. SMTP pausiert mit einem vorübergehenden `451`, bis alle Dienste
+sie bestätigen. Ein fehlgeschlagener oder abgebrochener Lauf kehrt zum zuletzt
+bestätigten Stand zurück und behält die Queue. Nachrichten über der Queue-Grenze oder
+der vom Provider angekündigten Größe werden dauerhaft abgewiesen statt wiederholt. Der
+Pilot prüft seinen Einmalmarker im Pilotverzeichnis und startet den Versand nur neu,
+wenn er ihn selbst angehalten hat.
+
+Update: Über die Ansible-Rolle ausrollen. Im Ansible-Modus starten die neuen Images
+nicht allein mit der bisherigen Dateiablage; die Rolle übernimmt sie als ersten
+Rückfallstand. Neu erstellte Container einplanen. Standalone-Läufe überschreiben die
+Kontorichtlinie nicht mehr mit `mailrelay_server_accounts`.
+
+**Staging follow-up (review H1–H3, M1–M3):** Deployments stage each run separately,
+check the running image IDs and restore them without moving shared image tags.
+Changes to delivery accounts or restrictions require an empty queue. Unchanged
+bindings keep queued mail. The VIP health probe respects the SMTP hold. Postfix
+receives DATA only after accepting all recipients; the pilot verifies the original
+egress container before sending and restoring it.
+
+**Staging-Nachtrag (Review H1–H3, M1–M3):** Jeder Lauf erhält eigene Release-Dateien.
+Der Rückweg prüft und nutzt die laufenden Image-IDs ohne gemeinsame Tags umzuhängen.
+Geänderte Versandkonten oder engere Freigaben erfordern eine leere Queue. Bei
+unveränderter Bindung bleibt die Queue erhalten. Die VIP-Prüfung beachtet den
+SMTP-Hold. Postfix erhält DATA erst nach Annahme aller Empfänger; der Pilot prüft
+vor Versand und Rückgabe die Identität des ursprünglichen Egress-Containers.
+
+**Staging controller catalog:** The staging command uses the German catalog title as
+the default metadata title and retains its English translation. No deployment
+steps are required.
+
+**Staging-Controller-Katalog:** Der Staging-Befehl verwendet den deutschen Katalogtitel
+als Standardtitel in den Metadaten und behält die englische Übersetzung bei.
+Es sind keine Deployment-Schritte nötig.
+
+**Queued delivery reports:** Egress preserves the SMTP null sender and uses an
+account only when its active sender policy uniquely matches the envelope recipient.
+The recipient allowlist and any explicit route must also match. Ineligible reports
+stay deferred; the default profile is not used for delivery reports with a null sender.
+Use the regular image update; no queue migration or flush is needed.
+
+**Rückläufer in der Queue:** Der Versand erhält den leeren SMTP-Absender und
+verwendet ein Konto nur, wenn dessen aktive Absenderfreigabe eindeutig zum
+Umschlagempfänger passt. Empfängerfreigabe und explizite Route müssen ebenfalls
+passen. Nicht freigegebene Rückläufer bleiben zurückgestellt; für Rückläufer mit
+leerem Absender greift das Standardprofil nicht. Reguläres Image-Update; keine
+Queue-Migration und kein Queue-Flush nötig.
+
+**CI:** Debian checks and Docker builds use digest-pinned mirrors of the same
+base images to avoid Docker Hub rate limits. Production Dockerfiles are unchanged.
+
+**CI:** Debian-Prüfungen und Docker-Builds nutzen per Digest fixierte Spiegel
+derselben Basis-Images, um Docker-Hub-Limits zu vermeiden. Die produktiven
+Dockerfiles bleiben unverändert.
+
 ## 0.2.6 – 2026-12-16
 
 The web API now requires a relay-specific admin token for reads and mutations,

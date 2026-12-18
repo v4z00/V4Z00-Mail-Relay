@@ -6,10 +6,10 @@
 
 > **WORK IN PROGRESS (WIP)** — Development preview; not a production release.
 
-`main` (0.2.6) is based on `d820fecb9f7941f6ae38165868e4c7d9dffb269f`.
-Registry Compose, revision activation and rollback described below are a
-separate tested staging preview at `3978c9340ab04614d2d62551ea9575e44472f296`,
-not features of main (0.2.6). Neither is approved for production.
+`main` includes the 0.2.7 preview source: registry Compose, revision activation
+and rollback. The tested registry image set below is pinned to the original
+staging commit. The controller catalog title and upstream handling of null
+senders remain release gates.
 
 ## Contents
 
@@ -136,9 +136,8 @@ credentials or message data. See [INSTALL.md](INSTALL.md).
 
 ### Separate staging registry preview
 
-The following is a **staging preview**, not the main installation path. Check out
-`3978c9340ab04614d2d62551ea9575e44472f296` in a separate directory before
-using its files. Use Linux (x86-64), Docker Engine 28 or later, and Compose 2.24.4 or later.
+For the registry path, use the Compose files from the same commit as the
+tested images. Use Linux (x86-64), Docker Engine 28 or later, and Compose 2.24.4 or later.
 The [GHCR package](https://github.com/v4z00/V4Z00-Mail-Relay/pkgs/container/v4z00-mail-relay)
 is a **WIP** preview. All four images for tested staging pin `sha-3978c9340ab0`
 were pulled anonymously; recheck all four digests before use. Copy [docker-compose.yml](https://github.com/v4z00/V4Z00-Mail-Relay/blob/3978c9340ab04614d2d62551ea9575e44472f296/docker-compose.yml)
@@ -213,9 +212,6 @@ not switch existing client systems. Client rollout remains guarded until accepte
 
 ### Activation and rollback
 
-This subsection describes staging candidate
-`3978c9340ab04614d2d62551ea9575e44472f296`, not main (0.2.6).
-
 In Ansible mode the mail configuration and the account policy form one immutable
 revision below `policy/revisions/`. The role validates exactly this pair in the new
 image, without network or credentials. It then pauses SMTP, switches the
@@ -243,9 +239,6 @@ UI or in the files; changed `mailrelay_server_accounts` values are not applied.
 
 ### Delivery reports with a null SMTP sender
 
-The following delivery-report behavior describes the same staging candidate;
-do not assume it applies to main (0.2.6).
-
 Ingress still requires an authorized source and TLS. It preserves `MAIL FROM:<>`
 and writes the source's configured route after removing client-supplied route
 headers. Postfix can also generate a delivery report without that route header.
@@ -262,8 +255,6 @@ provider. The default profile and existing checks still apply to ordinary mail
 without a route. Existing queue and provider restrictions still apply.
 
 ### Message size
-
-The following size-limit behavior describes the staging candidate.
 
 Clients may send up to 10 MiB, as announced by `SIZE`. After the header rewrite the
 relay accepts up to 10.25 MiB for the local queue, whose own limit is 11 MiB. Larger
@@ -333,9 +324,8 @@ PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -q
 node --test tests/i18n.test.cjs
 ```
 
-In the separate staging checkout, Compose combinations can be rendered without
-starting a container (`python3 tests/compose_matrix.py docker compose`).
-The candidate's CI also runs the role, a
+Compose combinations can be rendered without starting a container
+(`python3 tests/compose_matrix.py docker compose`). CI also runs the role, a
 rollback and size-limit messages against real containers on a disposable runner.
 
 SMTP tests bind temporary loopback ports. Provider authentication is simulated.

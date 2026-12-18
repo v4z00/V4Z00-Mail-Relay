@@ -68,6 +68,8 @@ def entries(ref):
                     "policy",
                     "status",
                     "managed",
+                    "activation",
+                    "compose.images.yml",
                     "pilot-state",
                     "arbeitsstand.md",
                     ".env",

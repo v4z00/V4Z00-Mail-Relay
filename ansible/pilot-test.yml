@@ -50,17 +50,55 @@
       block:
         - name: Check durable once marker before changing delivery
           ansible.builtin.stat:
-            path: "{{ mailrelay_root }}/status/mail-attempted"
+            path: "{{ pilot_root }}/status/mail-attempted"
           register: pilot_once
         - name: Never resend after a previous attempt
           ansible.builtin.assert:
             that: not pilot_once.stat.exists
             fail_msg: A mail attempt already exists. Inspect queue/provider state; never retry automatically.
+        - name: Identify the outbound worker before holding delivery
+          ansible.builtin.command:
+            argv: "{{ pilot_compose + ['ps', '--status', 'running', '-q', 'egress'] }}"
+            chdir: "{{ pilot_root }}"
+          register: pilot_egress_before
+          changed_when: false
+        - name: Require exactly one running outbound worker
+          ansible.builtin.assert:
+            that: pilot_egress_before.stdout_lines | length == 1
+            fail_msg: Egress is not running. This play only restores a worker that it stopped itself.
         - name: Temporarily hold outbound delivery
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['stop', 'egress'] }}"
             chdir: "{{ pilot_root }}"
-          changed_when: true
+          register: pilot_egress_stop
+          changed_when: pilot_egress_stop.rc == 0
+          failed_when: false
+        - name: Find the current outbound worker after a stop attempt
+          ansible.builtin.command:
+            argv: "{{ pilot_compose + ['ps', '--all', '-q', 'egress'] }}"
+            chdir: "{{ pilot_root }}"
+          register: pilot_egress_after
+          changed_when: false
+          failed_when: false
+          when: pilot_egress_stop is defined
+        - name: Read the state of the original outbound worker
+          ansible.builtin.command:
+            argv: [docker, container, inspect, --format, '{{ "{{.State.Status}}" }}', "{{ pilot_egress_before.stdout_lines[0] }}"]
+          register: pilot_egress_state
+          changed_when: false
+          failed_when: false
+          when: pilot_egress_stop is defined
+        - name: Require proof that this run stopped the original worker
+          ansible.builtin.assert:
+            that:
+              - pilot_egress_stop.rc | default(1) == 0
+              - pilot_egress_after.rc | default(1) == 0
+              - pilot_egress_after.stdout_lines | default([]) == pilot_egress_before.stdout_lines
+              - pilot_egress_state.rc | default(1) == 0
+              - pilot_egress_state.stdout | default('') | trim == 'exited'
+            fail_msg: Egress state is unclear and was not changed. Keep the marker and inspect containers, queue and provider manually.
+          register: pilot_egress_proof
+          when: pilot_egress_stop is defined
         - name: Enqueue exactly one authorized message with durable once marker
           ansible.builtin.command:
             argv: "{{ pilot_compose + ['exec', '-T', 'relay', 'python', '-c', lookup('file', '../tools/pilot_message.py')] }}"
@@ -89,12 +127,37 @@
           until: pilot_queue.rc == 0
           changed_when: false
       always:
+        - name: Find the current outbound worker after a stop attempt
+          ansible.builtin.command:
+            argv: "{{ pilot_compose + ['ps', '--all', '-q', 'egress'] }}"
+            chdir: "{{ pilot_root }}"
+          register: pilot_egress_after
+          changed_when: false
+          failed_when: false
+          when: pilot_egress_proof is defined and pilot_egress_proof is succeeded
+        - name: Read the state of the original outbound worker
+          ansible.builtin.command:
+            argv: [docker, container, inspect, --format, '{{ "{{.State.Status}}" }}', "{{ pilot_egress_before.stdout_lines[0] }}"]
+          register: pilot_egress_state
+          changed_when: false
+          failed_when: false
+          when: pilot_egress_proof is defined and pilot_egress_proof is succeeded
+        - name: Require proof that this run stopped the original worker
+          ansible.builtin.assert:
+            that:
+              - pilot_egress_stop.rc | default(1) == 0
+              - pilot_egress_after.rc | default(1) == 0
+              - pilot_egress_after.stdout_lines | default([]) == pilot_egress_before.stdout_lines
+              - pilot_egress_state.rc | default(1) == 0
+              - pilot_egress_state.stdout | default('') | trim == 'exited'
+            fail_msg: Egress state is unclear and was not changed. Keep the marker and inspect containers, queue and provider manually.
+          when: pilot_egress_proof is defined and pilot_egress_proof is succeeded
         - name: Restore only this pilot's outbound worker
           ansible.builtin.command:
-            argv: "{{ pilot_compose + ['start', 'egress'] }}"
+            argv: [docker, start, "{{ pilot_egress_before.stdout_lines[0] }}"]
             chdir: "{{ pilot_root }}"
           changed_when: true
-          when: pilot_once is defined and not pilot_once.stat.exists
+          when: pilot_egress_proof is defined and pilot_egress_proof is succeeded
     - name: Wait for restored outbound listener before flushing
       ansible.builtin.command:
         argv: >-
