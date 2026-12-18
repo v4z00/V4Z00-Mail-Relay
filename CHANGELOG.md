@@ -1,5 +1,17 @@
 # Changelog / Änderungsverlauf
 
+## Unreleased / Unveröffentlicht — 2026-12-18
+
+The controller command metadata uses the existing German translation as its
+default title and keeps the English title for English catalogs. No deployment
+steps are required. The upstream delivery check for SMTP null senders remains
+open.
+
+Die Metadaten des Controller-Befehls verwenden die vorhandene deutsche
+Übersetzung als Standardtitel. Der englische Titel bleibt im englischen
+Katalog erhalten. Es sind keine Deployment-Schritte nötig. Die Prüfung der
+Provider-Zustellung für leere SMTP-Absender bleibt offen.
+
 ## 0.2.7 WIP — 2026-12-18
 
 The preview source is integrated into `main` with the reviewed bilingual

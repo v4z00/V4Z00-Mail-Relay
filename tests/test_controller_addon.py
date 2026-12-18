@@ -39,7 +39,7 @@ def test_controller_addon_has_dedicated_paths_and_no_automatic_deployment(tmp_pa
     assert not list(tmp_path.iterdir())
 
 
-def test_bilingual_addon_help_preserves_main_title_and_source_bindings():
+def test_bilingual_addon_help_matches_controller_contract():
     addon = json.loads(Path("controller-addon.json").read_text())
     exports = {target: source for source, target in addon["exports"].items()}
     page = "descriptions/commands/mail-relay.md"
@@ -48,8 +48,11 @@ def test_bilingual_addon_help_preserves_main_title_and_source_bindings():
     assert set(help_meta["i18n"]) == {"en", "de"}
     for translation in help_meta["i18n"].values():
         assert translation["title"].strip() and translation["description"].strip()
-    assert help_meta["title"] == "Inspect the V4Z00 Mail Relay development add-on"
-    assert help_meta["title"] == help_meta["i18n"]["en"]["title"]
+    assert help_meta["title"] == help_meta["i18n"]["de"]["title"]
+    assert (
+        help_meta["i18n"]["en"]["title"]
+        == "Inspect the V4Z00 Mail Relay development add-on"
+    )
     assert help_meta["ref"] == Path(page).stem
     registry_path = "bin/control.d/mail-relay.json"
     (command,) = json.loads(Path(exports[registry_path]).read_text())["commands"]

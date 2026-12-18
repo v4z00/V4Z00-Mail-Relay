@@ -13,7 +13,7 @@ playbook paths, shell parameters or credentials.
   "schema_version": 1,
   "kind": "command",
   "ref": "mail-relay",
-  "title": "Inspect the V4Z00 Mail Relay development add-on",
+  "title": "V4Z00 Mail Relay als Entwicklungs-Add-on prüfen",
   "documented": true,
   "fields": [],
   "constraints": [],

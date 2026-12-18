@@ -8,8 +8,9 @@
 
 `main` includes the 0.2.7 preview source: registry Compose, revision activation
 and rollback. The tested registry image set below is pinned to the original
-staging commit. The controller catalog title and upstream handling of null
-senders remain release gates.
+staging commit. The controller catalog uses a German metadata default and
+keeps its English translation. Upstream delivery of reports with an empty
+SMTP sender remains unverified.
 
 ## Contents
 

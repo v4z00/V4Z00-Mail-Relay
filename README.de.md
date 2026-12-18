@@ -8,8 +8,10 @@
 
 `main` enthält den Quellstand der Vorschau 0.2.7 mit Registry-Compose,
 Revisionsaktivierung und Rückweg. Der unten beschriebene getestete Image-Satz
-bleibt an den ursprünglichen Staging-Commit gebunden. Der Controller-Katalogtitel
-und die Behandlung leerer Absender beim Provider bleiben Freigabegates.
+bleibt an den ursprünglichen Staging-Commit gebunden. Der Controller-Katalog
+verwendet den deutschen Standardtitel und behält die englische Übersetzung.
+Die Zustellung von Rückläufern mit leerem SMTP-Absender beim Provider bleibt
+unbestätigt.
 
 ## Inhaltsverzeichnis
 

@@ -50,7 +50,7 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "f6b04ef3be1086551d7030ff9782e4fad49a08fa7785681dc1a69effc13de31a"
+      "sha256": "5e34484c1e6f3853e9efa9725af94e84f0fd9dcfdadd1a6ce2654d0e0427f2b3"
     },
     "Dockerfile": {
       "mode": "0644",
@@ -78,11 +78,11 @@
     },
     "README.de.md": {
       "mode": "0644",
-      "sha256": "02afeea33f2ca32928d733127b30706a7fbe59b489df2d720bbfdaad16e11213"
+      "sha256": "de60a24b0cf7c85043b6a604a942cb37ac4537e7d9192d0fd3bccd47a5ff18f9"
     },
     "README.md": {
       "mode": "0644",
-      "sha256": "ba8b44fca1cb9729fc26dd73699a9975ccd395f72d5aed6664ab41012d2940c5"
+      "sha256": "418a669e5dab6a30afd128a9e06e83626b0d05372731ad53465c20481d1d7fbb"
     },
     "SECURITY.md": {
       "mode": "0644",
@@ -302,7 +302,7 @@
     },
     "integration/mail-relay.md": {
       "mode": "0644",
-      "sha256": "7b2a8b3eda942c52c31b4dcc60e7ce1c5146359aec0c085aac9bcf47c12a2ca5"
+      "sha256": "5d9092aac4ac9b596491355663803107ffadf9b03d432f358c67b42042dfec79"
     },
     "integration/mail-relay.sh": {
       "mode": "0755",
@@ -370,7 +370,7 @@
     },
     "tests/test_controller_addon.py": {
       "mode": "0644",
-      "sha256": "b7d374d4527055b5a1eab8b9ec0df03b0112d2eee2450942450d0deab7e3c0c4"
+      "sha256": "370906c4356325cadf2f5c816a22b47d2cd026b76632033046f01e27088d501d"
     },
     "tests/test_language_contract.py": {
       "mode": "0644",
